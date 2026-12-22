@@ -14,6 +14,7 @@ import ast
 import contextlib
 import difflib
 import functools
+import logging
 import typing
 from math import ceil
 
@@ -23,6 +24,9 @@ from herokutl.extensions import html
 from .. import loader, translations, utils
 from ..inline.types import InlineCall
 from ..types import HerokuReplyMarkup
+from ..utils.design import rich_button
+
+logger = logging.getLogger(__name__)
 
 # Everywhere in this module, we use the following naming convention:
 # `obj_type` of non-core module = False
@@ -1403,7 +1407,121 @@ class HerokuConfigMod(loader.Module):
 
         return folders
 
+    def _rich_buttons_html(self, rows: list[list[dict]]) -> str:
+        if not self.inline.generate_markup(rows):
+            return ""
+
+        html_rows = []
+        for row in rows:
+            buttons = "".join(
+                rich_button(button["text"], button["_callback_data"])
+                for button in row
+                if button.get("_callback_data")
+            )
+            if buttons:
+                html_rows.append(f"<tg-button-row>{buttons}</tg-button-row>")
+        return "".join(html_rows)
+
+    def _render_choose_category_rich(self) -> str:
+        rows = [
+            [
+                {
+                    "text": self.strings["builtin"],
+                    "callback": self._cfg_rich_action,
+                    "args": ("core",),
+                },
+                {
+                    "text": self.strings["external"],
+                    "callback": self._cfg_rich_action,
+                    "args": ("external",),
+                },
+            ]
+        ]
+        if self.allmodules.libraries and any(
+            hasattr(lib, "config") for lib in self.allmodules.libraries
+        ):
+            rows.append(
+                [
+                    {
+                        "text": self.strings["libraries"],
+                        "callback": self._cfg_rich_action,
+                        "args": ("library",),
+                    }
+                ]
+            )
+
+        folder_buttons = [
+            {
+                "text": f"📁 {folder_name}",
+                "callback": self._cfg_rich_action,
+                "args": ("folder", folder_name),
+            }
+            for folder_name in sorted(self._get_all_folders().keys())
+        ]
+        rows.extend(utils.chunks(folder_buttons, 2))
+        rows.append(
+            [
+                {
+                    "text": self.strings["close_btn"],
+                    "callback": self._cfg_rich_action,
+                    "args": ("close",),
+                }
+            ]
+        )
+
+        return f"<p>{self.strings['choose_core']}</p>\n{self._rich_buttons_html(rows)}"
+
+    async def _open_standard_form(self, call, text: str, markup):
+        chat_id = getattr(call, "chat_id", None) or self._client.tg_id
+        with contextlib.suppress(Exception):
+            await self._client.delete_messages(chat_id, call.message_id)
+        await self.inline.form(text, chat_id, reply_markup=markup)
+
+    async def _cfg_rich_action(
+        self, call: InlineCall, kind: str, value: str | None = None
+    ):
+        with contextlib.suppress(Exception):
+            await call.answer()
+
+        if kind == "close":
+            chat_id = getattr(call, "chat_id", None) or self._client.tg_id
+            with contextlib.suppress(Exception):
+                await self._client.delete_messages(chat_id, call.message_id)
+            return
+
+        if kind == "core":
+            text, markup = self._global_config_view(True, 0)
+        elif kind == "external":
+            text, markup = self._global_config_view(False, 0)
+        elif kind == "library":
+            text, markup = self._global_config_view("library", 0)
+        elif kind == "folder" and value:
+            text, markup = self._folder_view(value)
+        else:
+            return
+
+        await self._open_standard_form(call, text, markup)
+
     async def inline__choose_category(self, call: Message | InlineCall):
+        try:
+            html = self._render_choose_category_rich()
+            if isinstance(call, Message):
+                sent = await self.inline.form(
+                    "nexors",
+                    message=call,
+                    rich_message=html,
+                    reply_markup=[],
+                    silent=True,
+                    ttl=600,
+                )
+                if sent:
+                    return sent
+            elif isinstance(call, InlineCall):
+                await call.edit(rich_message=html, reply_markup=[])
+                return
+        except Exception:
+            logger.debug("Rich config root failed, using inline form", exc_info=True)
+
         all_folders = self._get_all_folders()
 
         folder_btns = [
@@ -1479,11 +1597,7 @@ class HerokuConfigMod(loader.Module):
             **form_kwargs,
         )
 
-    async def inline__global_folder(
-        self,
-        call: InlineCall,
-        folder: str,
-    ):
+    def _folder_view(self, folder: str) -> tuple[str, HerokuReplyMarkup]:
         all_folders = self._get_all_folders()
         folder_options = all_folders.get(folder, {})
 
@@ -1518,34 +1632,37 @@ class HerokuConfigMod(loader.Module):
                     f"<tg-emoji emoji-id=5253713110111365241>▫️</tg-emoji> <b>{utils.escape_html(mod_name)}</b>"
                 )
 
-        await call.edit(
-            self.strings["configuring_folder"].format(
-                utils.escape_html(folder),
-                "\n".join(text_parts) if text_parts else self.strings["no_options"],
-            ),
-            reply_markup=list(utils.chunks(btns, 1))
-            + [
-                [
-                    {
-                        "text": self.strings["back_btn"],
-                        "callback": self.inline__choose_category,
-                        "style": "primary",
-                    },
-                    {
-                        "text": self.strings["close_btn"],
-                        "action": "close",
-                        "style": "danger",
-                    },
-                ]
-            ],
+        text = self.strings["configuring_folder"].format(
+            utils.escape_html(folder),
+            "\n".join(text_parts) if text_parts else self.strings["no_options"],
         )
+        markup = list(utils.chunks(btns, 1)) + [
+            [
+                {
+                    "text": self.strings["back_btn"],
+                    "callback": self.inline__choose_category,
+                    "style": "primary",
+                },
+                {
+                    "text": self.strings["close_btn"],
+                    "action": "close",
+                    "style": "danger",
+                },
+            ]
+        ]
+        return text, markup
 
-    async def inline__global_config(
+    async def inline__global_folder(
         self,
         call: InlineCall,
-        page: int = 0,
-        obj_type: bool | str = False,
+        folder: str,
     ):
+        text, markup = self._folder_view(folder)
+        await call.edit(text, reply_markup=markup)
+
+    def _global_config_view(
+        self, obj_type: bool | str, page: int = 0
+    ) -> tuple[str, HerokuReplyMarkup]:
         if isinstance(obj_type, bool):
             to_config = [
                 mod.strings("name")
@@ -1567,16 +1684,17 @@ class HerokuConfigMod(loader.Module):
             to_config[page * NUM_ROWS * ROW_SIZE : (page + 1) * NUM_ROWS * ROW_SIZE],
             3,
         ):
-            row = [
-                {
-                    "text": btn,
-                    "callback": self.inline__configure,
-                    "args": (btn,),
-                    "kwargs": {"obj_type": obj_type},
-                }
-                for btn in mod_row
-            ]
-            kb += [row]
+            kb.append(
+                [
+                    {
+                        "text": btn,
+                        "callback": self.inline__configure,
+                        "args": (btn,),
+                        "kwargs": {"obj_type": obj_type},
+                    }
+                    for btn in mod_row
+                ]
+            )
 
         if len(to_config) > NUM_ROWS * ROW_SIZE:
             kb += self.inline.build_pagination(
@@ -1587,7 +1705,7 @@ class HerokuConfigMod(loader.Module):
                 current_page=page + 1,
             )
 
-        kb += [
+        kb.append(
             [
                 {
                     "text": self.strings["back_btn"],
@@ -1600,14 +1718,21 @@ class HerokuConfigMod(loader.Module):
                     "style": "danger",
                 },
             ]
-        ]
-
-        await call.edit(
-            self.strings[
-                "configure" if isinstance(obj_type, bool) else "configure_lib"
-            ],
-            reply_markup=kb,
         )
+
+        text = self.strings[
+            "configure" if isinstance(obj_type, bool) else "configure_lib"
+        ]
+        return text, kb
+
+    async def inline__global_config(
+        self,
+        call: InlineCall,
+        page: int = 0,
+        obj_type: bool | str = False,
+    ):
+        text, markup = self._global_config_view(obj_type, page)
+        await call.edit(text, reply_markup=markup)
 
     @staticmethod
     def _get_config_obj_type(instance: typing.Any) -> bool | str:

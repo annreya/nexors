@@ -78,6 +78,7 @@ class LoaderMod(loader.Module):
         self._storage: RemoteStorage = None
         self._modules_cache_dir = os.path.join(main.BASE_DIR, ".modules_cache")
         self._pending_module_updates = {}
+        self._ai_pending = {}
         self._startup_updates_task = None
 
         self.config = loader.ModuleConfig(
@@ -870,6 +871,176 @@ class LoaderMod(loader.Module):
             logger.exception("install_packages failed")
             return False
 
+    def _ai_module(self):
+        return self.lookup("HerokuAiMod")
+
+    async def _ai_confirm(self, message, text: str):
+        if message is None:
+            return None, None
+
+        if isinstance(message, Message):
+            chat_id = utils.get_chat_id(message)
+        else:
+            chat_id = getattr(message, "chat_id", None)
+
+        if chat_id is None:
+            return None, None
+
+        token = utils.rand(24)
+        state = {"event": asyncio.Event(), "approve": False}
+        self._ai_pending[token] = state
+        buttons = [
+            {
+                "text": self.strings["ai_yes"],
+                "callback": self._ai_choice,
+                "args": (token, True),
+            },
+            {
+                "text": self.strings["ai_no"],
+                "callback": self._ai_choice,
+                "args": (token, False),
+            },
+        ]
+
+        try:
+            sent = False
+            if isinstance(message, Message):
+                if not self.inline.init_complete:
+                    return None, None
+                sent = await self.inline.form(
+                    text=text,
+                    message=message,
+                    reply_markup=buttons,
+                    silent=True,
+                )
+            else:
+                with contextlib.suppress(Exception):
+                    await utils.answer(message, text, reply_markup=buttons)
+                    sent = True
+
+            if not sent:
+                return None, None
+
+            try:
+                await asyncio.wait_for(state["event"].wait(), timeout=300)
+            except asyncio.TimeoutError:
+                return None, None
+
+            if not state["approve"]:
+                return False, None
+
+            fresh = await self._client.send_message(
+                chat_id,
+                self.strings["ai_loading"],
+                link_preview=False,
+            )
+            return True, fresh
+        except Exception:
+            logger.debug("Failed to ask AI confirmation", exc_info=True)
+            return None, None
+        finally:
+            self._ai_pending.pop(token, None)
+
+    async def _ai_choice(self, call: InlineCall, token: str, approve: bool):
+        state = self._ai_pending.get(token)
+        if state is None:
+            with contextlib.suppress(Exception):
+                await call.answer(self.strings["ai_confirm_stale"], show_alert=True)
+            return
+
+        state["approve"] = approve
+        state["event"].set()
+        with contextlib.suppress(Exception):
+            await call.answer()
+        with contextlib.suppress(Exception):
+            await call.edit(
+                self.strings["ai_load_approved" if approve else "ai_load_declined"]
+            )
+
+    async def _ai_review_gate(self, source: str, label: str, message):
+        ai = self._ai_module()
+        if ai is None or message is None or not ai.malicious_check_enabled():
+            return True, message
+
+        review = await ai.review_code(source, str(label))
+        if not review or not review.get("malicious"):
+            return True, message
+
+        reason = review.get("reason") or self.strings["ai_malicious_default_reason"]
+        text = self.strings["ai_malicious_warning"].format(
+            file=utils.escape_html(str(label)),
+            reason=utils.escape_html(reason),
+        )
+        approved, fresh = await self._ai_confirm(message, text)
+        if approved is None:
+            logger.warning(
+                "AI review flagged %s but confirmation was unavailable", label
+            )
+            return True, message
+        if not approved:
+            return False, message
+        return True, fresh or message
+
+    async def _ai_fix_gate(
+        self,
+        message,
+        source: str,
+        error: Exception,
+        *,
+        name: str | None,
+        origin: str,
+        did_requirements: bool,
+        did_packages: bool,
+        save_fs: bool,
+        blob_link: bool,
+        attempt: int,
+        did_ai_review: bool,
+    ):
+        ai = self._ai_module()
+        if ai is None or not ai.fix_errors_enabled():
+            return False, False
+
+        error_text = f"{type(error).__name__}: {error}".strip()
+        label = name or origin
+        text = self.strings["ai_fix_prompt"].format(
+            file=utils.escape_html(str(label)),
+            error=utils.escape_html(error_text[:3000]),
+        )
+        approved, target = await self._ai_confirm(message, text)
+        if approved is None:
+            return False, False
+        if not approved:
+            return True, False
+
+        target = target or message
+        with contextlib.suppress(Exception):
+            await target.edit(self.strings["ai_fixing"])
+
+        fixed = await ai.fix_code(source, error_text)
+        if not fixed:
+            if target is not None:
+                await utils.answer(
+                    target,
+                    self.strings["ai_fix_failed"].format(
+                        error=utils.escape_html(error_text[:3000])
+                    ),
+                )
+            return True, False
+
+        result = await self.load_module(
+            fixed,
+            target,
+            name=name,
+            origin=origin,
+            did_requirements=did_requirements,
+            did_packages=did_packages,
+            save_fs=save_fs,
+            blob_link=blob_link,
+            did_ai_review=did_ai_review,
+            _ai_fix_attempt=attempt + 1,
+        )
+        return True, result
+
     async def load_module(
         self,
         doc: str,
@@ -883,6 +1054,8 @@ class LoaderMod(loader.Module):
         did_packages: bool = False,
         _raise_install_errors: bool = False,
         _loaded_modules: list | None = None,
+        did_ai_review: bool = False,
+        _ai_fix_attempt: int = 0,
     ) -> bool:
         module_label = name or origin
 
@@ -1028,6 +1201,12 @@ class LoaderMod(loader.Module):
                 return await self.load_module(**kwargs)
 
         blob_link = self.strings["blob_link"] if blob_link else ""
+
+        if not did_ai_review and not _ai_fix_attempt:
+            allowed, message = await self._ai_review_gate(doc, module_label, message)
+            if not allowed:
+                return False
+            did_ai_review = True
 
         if name is None:
             try:
@@ -1200,6 +1379,23 @@ class LoaderMod(loader.Module):
                 return False
         except Exception as e:
             logger.exception("Loading external module failed due to %s", e)
+
+            if message is not None and _ai_fix_attempt < 2:
+                handled, result = await self._ai_fix_gate(
+                    message,
+                    doc,
+                    e,
+                    name=name,
+                    origin=origin,
+                    did_requirements=did_requirements,
+                    did_packages=did_packages,
+                    save_fs=save_fs,
+                    blob_link=bool(blob_link),
+                    attempt=_ai_fix_attempt,
+                    did_ai_review=True,
+                )
+                if handled:
+                    return result
 
             if message is not None:
                 await utils.answer(

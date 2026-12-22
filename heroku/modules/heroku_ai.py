@@ -25,9 +25,32 @@ AI_SYSTEM_PROMPT = (
     "ответь на это сообщение по существу."
 )
 
+REVIEW_SYSTEM_PROMPT = (
+    "Ты — эксперт по безопасности Telegram-юзерботов (nexors-совместимые "
+    "Python-модули). Проанализируй код модуля на вредоносное поведение: "
+    "кража сессий/токенов/паролей/файлов пользователя, отправка данных на "
+    "сторонние серверы, обфусцированный код и exec/eval, скачивание и запуск "
+    "внешнего кода, массовая рассылка/спам, самораспространение, удаление или "
+    "шифрование файлов, майнинг, скрытая слежка, обход разрешений. Не проверяй "
+    "синтаксис и не сообщай об ошибках кода — это делает компилятор. Верни "
+    "СТРОГО валидный JSON без markdown и без комментариев: "
+    '{"malicious": true или false, "reason": "краткая причина на русском", '
+    '"errors": ""}. Если вредоносного поведения нет — malicious=false, '
+    "reason пустая строка."
+)
+
+FIX_SYSTEM_PROMPT = (
+    "Ты исправляешь Python-модуль для nexors-совместимого юзербота. Верни "
+    "ТОЛЬКО исправленный код модуля без markdown-разметки и без пояснений. "
+    "Сохрани класс модуля, декораторы @loader.command, strings, "
+    "meta-комментарии и исходную функциональность. Исправь указанную ошибку "
+    "и совместимость с loader.Module / utils."
+)
+
 MAX_HISTORY_MESSAGES = 12
 HISTORY_MESSAGE_CHARS = 2000
 REPLY_CHARS = 3500
+MAX_SOURCE_CHARS = 120_000
 
 RESET_WORDS = {"сброс", "очистить", "забудь", "reset", "clear"}
 
@@ -72,6 +95,48 @@ def _is_local_endpoint(url: str) -> bool:
     )
 
 
+def _parse_review(text: str) -> dict:
+    start, end = text.find("{"), text.rfind("}")
+    if 0 <= start < end:
+        try:
+            data = json.loads(text[start : end + 1])
+        except Exception:
+            data = None
+
+        if isinstance(data, dict):
+            malicious = data.get("malicious")
+            if isinstance(malicious, str):
+                malicious = malicious.strip().lower() in {"true", "yes", "да"}
+            errors = data.get("errors")
+            if isinstance(errors, list):
+                errors = "; ".join(str(item) for item in errors if item)
+            return {
+                "malicious": bool(malicious),
+                "reason": str(data.get("reason") or "").strip(),
+                "errors": str(errors or "").strip(),
+            }
+
+    lower = text.lower()
+    return {
+        "malicious": '"malicious": true' in lower or '"malicious":true' in lower,
+        "reason": text[:300],
+        "errors": "",
+    }
+
+
+def _extract_code(response: str) -> str:
+    text = (response or "").strip()
+    if "```" not in text:
+        return text
+
+    after = text.split("```", 1)[1]
+    newline = after.find("\n")
+    body = after[newline + 1 :] if newline >= 0 else after
+    if "```" in body:
+        body = body.rsplit("```", 1)[0]
+    return body.strip()
+
+
 @loader.tds
 class HerokuAiMod(loader.Module):
     """Встроенный ИИ-помощник nexors"""
@@ -108,6 +173,18 @@ class HerokuAiMod(loader.Module):
                 "memory",
                 True,
                 lambda: self.strings["_cfg_memory"],
+                validator=loader.validators.Boolean(),
+            ),
+            loader.ConfigValue(
+                "check_malicious",
+                True,
+                lambda: self.strings["_cfg_check_malicious"],
+                validator=loader.validators.Boolean(),
+            ),
+            loader.ConfigValue(
+                "fix_errors",
+                True,
+                lambda: self.strings["_cfg_fix_errors"],
                 validator=loader.validators.Boolean(),
             ),
         )
@@ -228,6 +305,55 @@ class HerokuAiMod(loader.Module):
         if not str(content).strip():
             raise RuntimeError("ИИ вернул пустой ответ")
         return str(content)
+
+    def is_configured(self) -> bool:
+        return self._resolve_ai() is not None
+
+    def malicious_check_enabled(self) -> bool:
+        return bool(self.config["check_malicious"]) and self.is_configured()
+
+    def fix_errors_enabled(self) -> bool:
+        return bool(self.config["fix_errors"]) and self.is_configured()
+
+    async def review_code(self, source: str, file_name: str) -> dict | None:
+        if not self.malicious_check_enabled():
+            return None
+
+        source = (source or "")[:MAX_SOURCE_CHARS]
+        messages = [
+            {"role": "system", "content": REVIEW_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"Файл: {file_name}\n\n```python\n{source}\n```",
+            },
+        ]
+        try:
+            response = await self._request_messages(messages, 700, 0.05)
+        except Exception:
+            logger.debug("AI module review failed", exc_info=True)
+            return None
+
+        return _parse_review(response)
+
+    async def fix_code(self, source: str, error: str) -> str | None:
+        if not self.fix_errors_enabled():
+            return None
+
+        source = (source or "")[:MAX_SOURCE_CHARS]
+        messages = [
+            {"role": "system", "content": FIX_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"Ошибка:\n{error}\n\nКод модуля:\n```python\n{source}\n```",
+            },
+        ]
+        try:
+            response = await self._request_messages(messages, 8192, 0.05)
+        except Exception:
+            logger.debug("AI module fix failed", exc_info=True)
+            return None
+
+        return _extract_code(response) or None
 
     def _history_key(self, chat_id: int) -> str:
         return str(chat_id)

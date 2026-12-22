@@ -19,6 +19,7 @@ from asyncio import Event
 from herokutl.tl.types import UpdateBotInlineSend
 
 from .. import utils, security
+from ..utils.design import decode_button_data
 from .types import BotInlineCall, InlineCall, InlineQuery, InlineUnit
 
 if typing.TYPE_CHECKING:
@@ -229,6 +230,11 @@ class Events(InlineUnit):
             if isinstance(call.data, (bytes, bytearray))
             else call.data
         )
+        data_variants = {call_data}
+        decoded_data = decode_button_data(call_data)
+        if decoded_data != call_data:
+            data_variants.add(decoded_data)
+
         user_id = call.sender_id
 
         for func in self._allmodules.callback_handlers.values():
@@ -256,7 +262,7 @@ class Events(InlineUnit):
                     )
                     continue
 
-                if button.get("_callback_data") == call_data:
+                if button.get("_callback_data") in data_variants:
                     match True:
                         case _ if (
                             button.get("disable_security", False)
@@ -307,42 +313,44 @@ class Events(InlineUnit):
 
                     return result
 
-        if call_data in self._custom_map:
+        custom = next(
+            (
+                self._custom_map[key]
+                for key in (call_data, decoded_data)
+                if key in self._custom_map
+            ),
+            None,
+        )
+        if custom is not None:
             match True:
                 case _ if (
-                    self._custom_map[call_data].get("disable_security", False)
+                    custom.get("disable_security", False)
                     or (
-                        self._custom_map[call_data].get("force_me", False)
+                        custom.get("force_me", False)
                         and user_id == self._me
                     )
-                    or not self._custom_map[call_data].get("force_me", False)
+                    or not custom.get("force_me", False)
                     and (
                         await self.check_inline_security(
-                            func=self._custom_map[call_data].get(
+                            func=custom.get(
                                 "perms_map",
                                 lambda: self._client.dispatcher.security._default,
                             )(),
                             user=user_id,
                         )
-                        if "message" in self._custom_map[call_data]
+                        if "message" in custom
                         else False
                     )
                 ):
                     pass
-                case (
-                    _
-                ) if user_id not in self._client.dispatcher.security._owner and user_id not in self._custom_map[
-                    call_data
-                ].get(
-                    "always_allow", []
-                ):
+                case _ if user_id not in self._client.dispatcher.security._owner and user_id not in custom.get("always_allow", []):
                     await call.answer(self.translator.getkey("inline.button403"))
                     return
 
-            await self._custom_map[call_data]["handler"](
+            await custom["handler"](
                 (InlineCall if call.via_inline else BotInlineCall)(call, self, None),
-                *self._custom_map[call_data].get("args", []),
-                **self._custom_map[call_data].get("kwargs", {}),
+                *custom.get("args", []),
+                **custom.get("kwargs", {}),
             )
             return
 
