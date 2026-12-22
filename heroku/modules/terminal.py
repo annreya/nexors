@@ -62,11 +62,11 @@ def sudo_stdin_command(command, shell="/bin/sh"):
     if os.path.basename(os.path.realpath(shell)) == "fish":
         return (
             "function sudo\n"
-            "    command sudo -S -p '[heroku-sudo] password:' $argv\n"
+            "    command sudo -S -p '[nexors-sudo] password:' $argv\n"
             "end\n" + command
         )
     return (
-        "sudo() { command sudo -S -p '[heroku-sudo] password:' \"$@\"; };\n"
+        "sudo() { command sudo -S -p '[nexors-sudo] password:' \"$@\"; };\n"
         + command
     )
 
@@ -271,7 +271,7 @@ class InlineMessageEditor:
     @staticmethod
     def password_requested(stderr):
         return re.search(
-            r"(?:\[heroku-sudo\] password:|\[sudo\] (?:password for|пароль для) [^\r\n]+:)\s*$",
+            r"(?:\[nexors-sudo\] password:|\[sudo\] (?:password for|пароль для) [^\r\n]+:)\s*$",
             stderr,
         )
 

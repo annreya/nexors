@@ -43,8 +43,9 @@ from herokutl.tl.types import Channel, InputMediaWebPage
 from .. import loader, main, utils
 from .._internal import fetch_text, private_write
 from .._local_storage import RemoteStorage
-from ..inline.types import InlineCall
+from ..inline.types import BotInlineCall, InlineCall
 from ..types import CoreOverwriteError, CoreUnloadError
+from ..utils.design import decode_button_data, rich_button, rich_button_row
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ class LoaderMod(loader.Module):
             ),
             loader.ConfigValue(
                 "rich_mode",
-                False,
+                True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
@@ -452,6 +453,15 @@ class LoaderMod(loader.Module):
             message, rich_message=text, reply_markup=reply_markup, **kwargs,
         )
 
+    def _ltext(self, key: str, fallback: str) -> str:
+        try:
+            value = self.strings[key]
+            if isinstance(value, str) and not value.startswith("Unknown strings:"):
+                return value
+        except Exception:
+            pass
+        return fallback
+
     def _loaded_command_name(self, name: str, handler) -> str:
         prefix = utils.escape_html(self.get_prefix())
         result = f"<code>{prefix}{utils.escape_html(name)}</code>"
@@ -466,6 +476,222 @@ class LoaderMod(loader.Module):
                 )
             )
         return result
+
+    @staticmethod
+    def _attr(value: str) -> str:
+        return utils.escape_html(str(value)).replace('"', "&quot;")
+
+    @staticmethod
+    def _is_image_banner(url: str) -> bool:
+        try:
+            parsed = urlparse(url)
+        except Exception:
+            return False
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return False
+        return parsed.netloc.lower() not in {
+            "t.me",
+            "telegram.me",
+            "telegram.dog",
+        }
+
+    def _render_loaded_card(
+        self,
+        instance,
+        *,
+        origin: str = "",
+        use_subscribe: bool = True,
+        subscribe: str = "",
+        blob_link: str = "",
+        source: str | None = None,
+        toggle_label: str | None = None,
+    ) -> str:
+        """Render an external module load result as a rich card."""
+        source = getattr(instance, "__source__", "") or source or ""
+        try:
+            name = instance.strings("name")
+        except Exception:
+            name = getattr(instance, "name", instance.__class__.__name__)
+        version = getattr(instance, "__version__", None)
+        if isinstance(version, (tuple, list)):
+            version = ".".join(map(str, version))
+        version_html = (
+            f' <code>(v{utils.escape_html(str(version))})</code>' if version else ""
+        )
+        doc = inspect.getdoc(instance) or ""
+        parts = []
+
+        banner = self._get_banner_url(source) or getattr(
+            instance, "heroku_meta_banner", None
+        )
+        if self.config["show_banner"] and isinstance(banner, str) and banner.strip():
+            banner = banner.strip()
+            if self._is_image_banner(banner):
+                parts.append(f'<figure><img src="{self._attr(banner)}"/></figure>')
+            else:
+                parts.append(
+                    f'<blockquote><a href="{self._attr(banner)}">'
+                    f'{utils.escape_html(self._ltext("card_banner", "Открыть баннер"))}'
+                    "</a></blockquote>"
+                )
+
+        parts.append(f"<h1>🪐 {utils.escape_html(str(name))}{version_html}</h1>")
+        parts.append(
+            "<blockquote><i>📝 "
+            + (
+                utils.escape_html(doc).replace("\n", "<br/>")
+                if doc
+                else self.strings["undoc"]
+            )
+            + "</i></blockquote>"
+        )
+
+        disabled = self._db.get(main.__name__, "disabled_modules", [])
+        is_disabled = instance.__class__.__name__ in disabled
+        status_label = self._ltext("card_status", "Статус")
+        status_value = (
+            self._ltext("card_disabled", "Выключен")
+            if is_disabled
+            else self._ltext("card_enabled", "Включён")
+        )
+        parts.append(
+            f"<blockquote><b>{utils.escape_html(status_label)}:</b> "
+            f"{utils.escape_html(status_value)}</blockquote>"
+        )
+
+        developer = re.search(r"# ?meta developer: ?(.+)", source or "")
+        if developer:
+            parts.append(
+                "<blockquote>🫶 <b>"
+                + utils.escape_html(
+                    self._ltext("card_developer", "Разработчик: {}").format("")
+                    .strip()
+                    .rstrip(":")
+                )
+                + "</b> "
+                + utils.escape_html(developer.group(1).strip())
+                + "</blockquote>"
+            )
+
+        command_rows = []
+        emoji = self.config["command_emoji"]
+        for command, handler in sorted(
+            getattr(instance, "commands", {}).items(),
+            key=lambda item: item[0].lower(),
+        ):
+            description = (
+                utils.escape_html(inspect.getdoc(handler))
+                if handler.__doc__
+                else self.strings["undoc"]
+            )
+            command_rows.append(
+                f"<blockquote>{emoji} {self._loaded_command_name(command, handler)} — "
+                f"{description.replace(chr(10), '<br/>')}</blockquote>"
+            )
+        if getattr(self.inline, "init_complete", False):
+            for handler_name, handler in sorted(
+                getattr(instance, "inline_handlers", {}).items(),
+                key=lambda item: item[0].lower(),
+            ):
+                description = (
+                    utils.escape_html(inspect.getdoc(handler))
+                    if handler.__doc__
+                    else self.strings["undoc"]
+                )
+                command_rows.append(
+                    f"<blockquote>🤖 <code>@{utils.escape_html(self.inline.bot_username)} "
+                    f"{utils.escape_html(handler_name)}</code> — "
+                    f"{description.replace(chr(10), '<br/>')}</blockquote>"
+                )
+        if command_rows:
+            open_attr = " open" if len(command_rows) <= 8 else ""
+            parts.append(
+                f"<details{open_attr}><summary><b>"
+                f"{utils.escape_html(self._ltext('batch_commands', 'Команды'))} "
+                f"({len(command_rows)})</b></summary>"
+                + "".join(command_rows)
+                + "</details>"
+            )
+
+        placeholders = utils.help_placeholders(instance.__class__.__name__, self)
+        if placeholders:
+            parts.append(
+                "<details><summary><b>"
+                + utils.escape_html(
+                    self._ltext("loaded_placeholders", "Плейсхолдеры")
+                )
+                + "</b></summary><blockquote>"
+                + "<br/>".join(str(item) for item in placeholders)
+                + "</blockquote></details>"
+            )
+
+        deps = []
+        for attr_name in dir(instance):
+            try:
+                value = getattr(instance, attr_name)
+            except Exception:
+                continue
+            if isinstance(value, loader.Library):
+                deps.append(
+                    f"<code>{utils.escape_html(value.__class__.__name__)}</code> "
+                    f"<b>{utils.escape_html(self.strings['by'])}</b> "
+                    f"<code>{utils.escape_html(str(getattr(value, 'developer', 'Unknown')))}</code>"
+                )
+        if deps:
+            parts.append(
+                "<blockquote>📦 <b>"
+                + utils.escape_html(
+                    self._ltext("card_depends", "Зависимости")
+                )
+                + ":</b><br/>"
+                + "<br/>".join(deps)
+                + "</blockquote>"
+            )
+
+        if origin and origin != "<string>" and self.config["share_link"]:
+            parts.append(
+                "<blockquote>🌐 <b>"
+                + utils.escape_html(self._ltext("card_link", "Ссылка"))
+                + ":</b> <code>"
+                + utils.escape_html(origin)
+                + "</code></blockquote>"
+            )
+        if blob_link and blob_link.strip():
+            parts.append(
+                "<blockquote>" + blob_link.strip().replace("\n", "<br/>") + "</blockquote>"
+            )
+        if use_subscribe and subscribe and subscribe.strip():
+            parts.append(
+                "<blockquote>" + subscribe.strip().replace("\n", "<br/>") + "</blockquote>"
+            )
+
+        class_name = instance.__class__.__name__
+        parts.append(
+            rich_button_row(
+                [
+                    (
+                        self._ltext("card_help", "Помощь"),
+                        f"lm:help:{class_name}",
+                    ),
+                    (
+                        self._ltext("card_file", "Файл модуля"),
+                        f"lm:file:{class_name}",
+                    ),
+                ]
+            )
+        )
+        if toggle_label is None:
+            toggle_label = (
+                self._ltext("card_enable", "Включить")
+                if is_disabled
+                else self._ltext("card_disable", "Выключить")
+            )
+        parts.append(
+            rich_button_row(
+                [(toggle_label, f"lm:toggle:{class_name}")]
+            )
+        )
+        return "\n".join(parts)
 
     def _batch_loaded_message(
         self, modules: list, failed: list[str], *, rich: bool = True,
@@ -1595,8 +1821,8 @@ class LoaderMod(loader.Module):
         if not isinstance(developer_entity, Channel):
             developer_entity = None
 
+        instance.heroku_meta_banner = self._get_banner_url(doc)
         if _loaded_modules is not None:
-            instance.heroku_meta_banner = self._get_banner_url(doc)
             _loaded_modules.append(instance)
 
         if message is None:
@@ -1663,28 +1889,14 @@ class LoaderMod(loader.Module):
                     blob_link,
                     subscribe if use_subscribe else "",
                 )
-            result = self._batch_loaded_message(
-                [instance], [], rich=True, single=True,
-                command_lines=[
-                    line.replace("\n", "<br/>") if rich_mode else line
-                    for line in modhelp
-                ],
+            return self._render_loaded_card(
+                instance,
+                origin=origin if self.config["share_link"] else "",
+                use_subscribe=use_subscribe,
+                subscribe=subscribe,
+                blob_link=blob_link,
+                source=doc,
             )
-            if self.config["show_banner"]:
-                banner_url = self._get_banner_url(doc)
-                if banner_url and urlparse(banner_url).scheme in {"http", "https"}:
-                    result = f'<img src="{utils.escape_html(banner_url)}"/>' + result
-            extra = []
-            if origin != "<string>" and self.config["share_link"]:
-                extra.append(self.strings["modlink"].format(utils.escape_html(origin)))
-            if use_subscribe and subscribe:
-                extra.append(subscribe)
-            for text in extra:
-                result += (
-                    "<p>" + text.replace("\n", "<br/>") + "</p>"
-                    if rich_mode else "\n\n" + text
-                )
-            return result
 
         if developer:
             if developer.startswith("@") and developer not in self.get(
@@ -1726,7 +1938,7 @@ class LoaderMod(loader.Module):
             developer = ""
 
         banner_kwargs = {}
-        if (
+        if not rich_mode and (
             self.config["show_banner"]
             and not subscribe_markup
             and not getattr(message, "document", None)
@@ -1804,6 +2016,104 @@ class LoaderMod(loader.Module):
             )
 
         return True
+
+    @loader.callback_handler()
+    async def loader_card_callback(self, call: InlineCall | BotInlineCall):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if not data.startswith("lm:"):
+            return
+        parts = data.split(":")
+        if len(parts) < 3:
+            return
+        action, key = parts[1], parts[2]
+
+        module = self.lookup(key) or None
+        if module is None:
+            module = next(
+                (
+                    item
+                    for item in self.allmodules.modules
+                    if item.__class__.__name__.lower() == key.lower()
+                ),
+                None,
+            )
+        if module is None:
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._ltext("card_missing", "Модуль не найден"), alert=True
+                )
+            return
+
+        help_mod = self.lookup("Help") or None
+        if action == "file":
+            if help_mod is not None:
+                await help_mod._send_module_file(call, module)
+            return
+
+        if action == "help":
+            if help_mod is not None:
+                ctx = help_mod._callback_message(call)
+                html = await help_mod._build_module_html(ctx, module, True, "")
+                await help_mod._show_panel(call, html)
+                with contextlib.suppress(Exception):
+                    await call.answer()
+            return
+
+        if action == "toggle":
+            is_core = getattr(module, "__origin__", "").startswith("<core")
+            if is_core:
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        self._ltext(
+                            "card_toast_core",
+                            "Основные модули нельзя выключать",
+                        ),
+                        alert=True,
+                    )
+                return
+
+            class_name = module.__class__.__name__
+            disabled = self._db.get(main.__name__, "disabled_modules", [])
+            if class_name in disabled:
+                disabled = [name for name in disabled if name != class_name]
+                self._db.set(main.__name__, "disabled_modules", disabled)
+                enabled = True
+                with contextlib.suppress(Exception):
+                    self.allmodules.register_commands(module)
+                    self.allmodules.register_watchers(module)
+                    self.allmodules.register_raw_handlers(module)
+                    self.allmodules.register_inline_stuff(module)
+            else:
+                disabled = [*disabled, class_name]
+                self._db.set(main.__name__, "disabled_modules", disabled)
+                enabled = False
+                with contextlib.suppress(Exception):
+                    self.allmodules.unregister_commands(module, "disable")
+                    self.allmodules.unregister_watchers(module, "disable")
+                    self.allmodules.unregister_raw_handlers(module, "disable")
+                    self.allmodules.unregister_inline_stuff(module, "disable")
+
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._ltext("card_toast_enabled", "Модуль включён")
+                    if enabled
+                    else self._ltext("card_toast_disabled", "Модуль выключен")
+                )
+            html = self._render_loaded_card(
+                module,
+                origin=getattr(module, "__origin__", "") or "",
+                use_subscribe=False,
+                source=getattr(module, "__source__", None),
+            )
+            if help_mod is not None:
+                await help_mod._show_panel(call, html)
+            else:
+                with contextlib.suppress(Exception):
+                    await call.edit(rich_message=html, reply_markup=[])
+            return
 
     async def _inline__subscribe(
         self,

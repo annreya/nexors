@@ -216,6 +216,13 @@ class Database(dict):
         if not utils.is_serializable(db):
             return False
 
+        for key in list(db):
+            if isinstance(key, str) and key.startswith("nexors."):
+                new_key = "heroku." + key[len("nexors.") :]
+                if new_key not in db:
+                    db[new_key] = db.pop(key)
+
+
         for key, value in db.copy().items():
             if not isinstance(key, (str, int)):
                 logger.warning(

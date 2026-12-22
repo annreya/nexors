@@ -131,10 +131,10 @@ class CoreMod(loader.Module):
     @loader.command(
         ru_doc="Информация о nexors",
         en_doc="Information of nexors",
-        ua_doc="Інформація про Хероку",
+        ua_doc="Інформація про nexors",
         de_doc="Informationen über nexors",
     )
-    async def herokucmd(self, message: Message):
+    async def nexorscmd(self, message: Message):
 
         branch_text = ""
         if version.branch == "master":
@@ -149,7 +149,7 @@ class CoreMod(loader.Module):
             branch_text = self.strings["unstable"].format(version.branch)
 
         if self.config["rich_mode"]:
-            rich_message = self.strings["rich_heroku_message"].format(
+            rich_message = self.strings["rich_nexors_message"].format(
                 platform=utils.get_platform_emoji(),
                 version=".".join(map(str, version.__version__)),
                 build=utils.get_commit_url(),
@@ -169,7 +169,7 @@ class CoreMod(loader.Module):
 
         await utils.answer(
             message,
-            self.strings["heroku"].format(
+            self.strings["nexors"].format(
                 (
                     utils.get_platform_emoji()
                     if self._client.heroku_me.premium

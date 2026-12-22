@@ -786,7 +786,7 @@ class HerokuBackupMod(loader.Module):
             z.writestr("db.json", db.getvalue())
             z.writestr("mods.zip", mods.getvalue())
 
-        archive.name = f"heroku-{datetime.datetime.now():%d-%m-%Y-%H-%M}.backup"
+        archive.name = f"nexors-{datetime.datetime.now():%d-%m-%Y-%H-%M}.backup"
 
         if not getattr(self, "_content_channel_id", None):
             await utils.answer(message, self.strings["waiting_channel"])

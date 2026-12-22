@@ -48,18 +48,18 @@ class TokenObtainment(InlineUnit):
                 text = (
                     "<b>🚫 @BotFather won't create an inline bot for this"
                     " account because of spamban or has exceeded the 20-bot limit</b>.\n\n"
-                    "You can still enable inline features with an existing"
+                    "<blockquote>You can still enable inline features with an existing"
                     " bot:\n\n"
-                    "• <b>You already own a bot</b> - attach it:"
-                    f" <code>{prefix}ch_heroku_bot &lt;username&gt;</code>"
+                    "• <b>You already own a bot</b> — attach it:"
+                    f" <code>{prefix}ch_nexors_bot &lt;username&gt;</code>"
                     f" (or paste its token: <code>{prefix}ch_bot_token"
                     " &lt;token&gt;</code>).\n\n"
-                    "• <b>You don't</b> - create a bot on another account"
+                    "• <b>You don't</b> — create a bot on another account"
                     " via @BotFather, then transfer it to this account"
-                    " (@BotFather > <code>/mybots</code> > the bot >"
+                    " (@BotFather → <code>/mybots</code> → the bot →"
                     " <b>Transfer Ownership</b>) and run"
-                    f" <code>{prefix}ch_heroku_bot &lt;username&gt;</code>"
-                    " here."
+                    f" <code>{prefix}ch_nexors_bot &lt;username&gt;</code>"
+                    " here.</blockquote>"
                 )
 
                 try:
@@ -144,7 +144,7 @@ class TokenObtainment(InlineUnit):
             for msg in [
                 "/setinline",
                 username,
-                "user@heroku:~$",
+                "user@nexors:~$",
                 "/setinlinefeedback",
                 username,
                 "Enabled",
@@ -156,7 +156,7 @@ class TokenObtainment(InlineUnit):
             try:
                 await fw_protect()
                 m = await conv.send_file(
-                    Path(__file__).resolve().parents[2] / "assets" / "heroku.jpeg"
+                    Path(__file__).resolve().parents[2] / "assets" / "nexors-banner.jpg"
                 )
                 r = await conv.get_response()
 
@@ -294,7 +294,7 @@ class TokenObtainment(InlineUnit):
                     for msg in [
                         "/setinline",
                         button.text,
-                        "user@heroku:~$",
+                        "user@nexors:~$",
                         "/setinlinefeedback",
                         button.text,
                         "Enabled",
@@ -318,7 +318,7 @@ class TokenObtainment(InlineUnit):
                         m = await conv.send_file(
                             Path(__file__).resolve().parents[2]
                             / "assets"
-                            / "heroku.jpeg"
+                            / "nexors-banner.jpg"
                         )
                         r = await conv.get_response()
 
@@ -348,7 +348,7 @@ class TokenObtainment(InlineUnit):
             for msg in [
                 "/setinline",
                 username,
-                "user@heroku:~$",
+                "user@nexors:~$",
                 "/setinlinefeedback",
                 username,
                 "Enabled",
