@@ -482,22 +482,79 @@ async def answer(
             )
 
         edit = message.out and not message.via_bot_id and not message.fwd_from
-        if edit:
-            return await _edit_rich_message(
+        try:
+            if edit:
+                return await _edit_rich_message(
+                    message,
+                    rich_message,
+                    reply_markup=reply_markup,
+                )
+
+            return await _send_rich_message(
                 message,
                 rich_message,
+                reply_to=kwargs.pop("reply_to", None)
+                or getattr(message, "reply_to_msg_id", None)
+                or get_topic(message),
                 reply_markup=reply_markup,
+                silent=kwargs.pop("silent", None),
             )
-
-        return await _send_rich_message(
-            message,
-            rich_message,
-            reply_to=kwargs.pop("reply_to", None)
-            or getattr(message, "reply_to_msg_id", None)
-            or get_topic(message),
-            reply_markup=reply_markup,
-            silent=kwargs.pop("silent", None),
-        )
+        except RPCError as error:
+            if "RICH_MESSAGE" not in str(error).upper():
+                raise
+            inline = message.client.loader.inline
+            rich_only = any(
+                tag in rich_message.lower()
+                for tag in (
+                    "<tg-",
+                    "<table",
+                    "<details",
+                    "<figure",
+                    "<h1",
+                    "<h2",
+                    "<h3",
+                    "<h4",
+                    "<h5",
+                    "<h6",
+                    "<p>",
+                    "<hr",
+                    "<aside",
+                )
+            )
+            if rich_only and getattr(inline, "init_complete", False):
+                form_kwargs = {
+                    key: kwargs[key]
+                    for key in (
+                        "force_me", "always_allow", "manual_security",
+                        "disable_security", "on_unload",
+                    )
+                    if key in kwargs
+                }
+                return await inline.form(
+                    text=response or "Rich message",
+                    message=message if message.out else get_chat_id(message),
+                    rich_message=rich_message,
+                    reply_markup=[],
+                    reply_to=kwargs.get("reply_to")
+                    or getattr(message, "reply_to_msg_id", None)
+                    or get_topic(message),
+                    silent=kwargs.get("silent", True),
+                    ttl=kwargs.get("ttl", 600),
+                    **form_kwargs,
+                )
+            text, entities = herokutl.extensions.html.parse(rich_message)
+            if edit:
+                return await message.edit(
+                    text,
+                    parse_mode=lambda t: (t, entities),
+                )
+            return await message.respond(
+                text,
+                parse_mode=lambda t: (t, entities),
+                reply_to=kwargs.get("reply_to", None)
+                or getattr(message, "reply_to_msg_id", None)
+                or get_topic(message),
+            )
 
     if reply_markup is not None:
         if not isinstance(reply_markup, (list, dict)):
