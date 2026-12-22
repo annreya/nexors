@@ -11,6 +11,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 import asyncio
+import contextlib
+import aiohttp
 import logging
 import random
 import re
@@ -29,6 +31,7 @@ if typing.TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 BOT_BASE_PATTERN = re.compile(r"(\w*)_[0-9a-zA-Z]{6}_bot")
+BOT_DEFAULTS_VERSION = 1
 
 
 class TokenObtainment(InlineUnit):
@@ -176,6 +179,7 @@ class TokenObtainment(InlineUnit):
             await r.delete()
 
         if self._token:
+            await self._apply_bot_defaults()
             return True
 
         return await self._assert_token(create_new_if_needed=False)
@@ -344,26 +348,107 @@ class TokenObtainment(InlineUnit):
 
     async def _configure_inline_bot(self: "InlineManager", username: str):
         username = await self._botfather_username(username)
-        async with self._client.conversation("@BotFather", exclusive=False) as conv:
-            for msg in [
-                "/setinline",
-                username,
-                "user@nexors:~$",
-                "/setinlinefeedback",
-                username,
-                "Enabled",
-            ]:
-                await fw_protect()
-                m = await conv.send_message(msg)
-                r = await conv.get_response()
+        steps = [
+            ("/setinline", username, "user@nexors:~$"),
+            ("/setinlinefeedback", username, "Enabled"),
+            ("/setprivacy", username, "Disable"),
+            ("/setjoingroups", username, "Enable"),
+        ]
+        try:
+            async with self._client.conversation("@BotFather", exclusive=False) as conv:
+                for step in steps:
+                    try:
+                        for msg in step:
+                            await fw_protect()
+                            m = await conv.send_message(msg)
+                            r = await conv.get_response()
+                            logger.debug(">> %s", m.raw_text)
+                            logger.debug("<< %s", r.raw_text)
+                            await fw_protect()
+                            await m.delete()
+                            await r.delete()
+                    except Exception:
+                        logger.debug("BotFather step %s skipped", step[0], exc_info=True)
+        except Exception:
+            logger.debug("Unable to configure bot via BotFather", exc_info=True)
+        await self._apply_bot_defaults()
 
-                logger.debug(">> %s", m.raw_text)
-                logger.debug("<< %s", r.raw_text)
+    async def _apply_bot_defaults(self: "InlineManager"):
+        token = self._token or self._db.get("heroku.inline", "bot_token", None)
+        if not token:
+            return False
+        payloads = [
+            (
+                "setMyCommands",
+                {
+                    "commands": [
+                        {"command": "start", "description": "Открыть меню nexors"},
+                        {"command": "help", "description": "Помощь по командам nexors"},
+                        {"command": "settings", "description": "Настройки бота и юзербота"},
+                    ]
+                },
+            ),
+            (
+                "setMyDescription",
+                {"description": "nexors — управление юзерботом и команды через бота."},
+            ),
+            ("setMyShortDescription", {"short_description": "nexors userbot"}),
+            ("setChatMenuButton", {"menu_button": {"type": "commands"}}),
+        ]
+        try:
+            async with aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=15)
+            ) as session:
+                for method, payload in payloads:
+                    try:
+                        async with session.post(
+                            f"https://api.telegram.org/bot{token}/{method}",
+                            json=payload,
+                        ) as response:
+                            await response.json(content_type=None)
+                    except Exception:
+                        logger.debug("Bot API %s failed", method, exc_info=True)
+            with contextlib.suppress(Exception):
+                self._db.set(
+                    "heroku.inline",
+                    "bot_defaults_version",
+                    BOT_DEFAULTS_VERSION,
+                )
+            return True
+        except Exception:
+            logger.debug("Unable to apply bot defaults", exc_info=True)
+            return False
 
-                await fw_protect()
-
-                await m.delete()
-                await r.delete()
+    async def _configure_botfather_privacy(self: "InlineManager"):
+        if self._db.get("heroku.inline", "botfather_ready", False):
+            return False
+        username = await self._botfather_username(self.bot_username or "")
+        if not username or username == "@":
+            return False
+        steps = [
+            ("/setprivacy", username, "Disable"),
+            ("/setjoingroups", username, "Enable"),
+        ]
+        try:
+            async with self._client.conversation("@BotFather", exclusive=False) as conv:
+                for step in steps:
+                    try:
+                        for msg in step:
+                            await fw_protect()
+                            m = await conv.send_message(msg)
+                            r = await conv.get_response()
+                            logger.debug(">> %s", m.raw_text)
+                            logger.debug("<< %s", r.raw_text)
+                            await fw_protect()
+                            await m.delete()
+                            await r.delete()
+                    except Exception:
+                        logger.debug("BotFather step %s skipped", step[0], exc_info=True)
+            with contextlib.suppress(Exception):
+                self._db.set("heroku.inline", "botfather_ready", True)
+        except Exception:
+            logger.debug("Unable to configure bot privacy", exc_info=True)
+        return True
 
     async def _reassert_token(self: "InlineManager"):
         is_token_asserted = await self._assert_token(revoke_token=True)

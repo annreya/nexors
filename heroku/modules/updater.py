@@ -148,24 +148,30 @@ class UpdaterMod(loader.Module):
             if now >= self._git_fetch_backoff_until:
                 if now - self._last_git_fetch >= self._GIT_FETCH_INTERVAL:
                     logger.debug("Fetching changelog from %s", origin.url)
-                    subprocess.run(
-                        [
-                            "git",
-                            "-c",
-                            "http.lowSpeedLimit=100",
-                            "-c",
-                            "http.lowSpeedTime=8",
-                            "fetch",
-                            "--quiet",
-                            "origin",
-                        ],
-                        cwd=repo.working_dir,
-                        timeout=20,
-                        stdin=subprocess.DEVNULL,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        check=False,
-                    )
+                    try:
+                        subprocess.run(
+                            [
+                                "git",
+                                "-c",
+                                "http.lowSpeedLimit=100",
+                                "-c",
+                                "http.lowSpeedTime=8",
+                                "fetch",
+                                "--quiet",
+                                "origin",
+                            ],
+                            cwd=repo.working_dir,
+                            timeout=20,
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            check=False,
+                        )
+                    except (subprocess.TimeoutExpired, OSError) as e:
+                        logger.debug(
+                            "Changelog fetch skipped (%s); using cached refs",
+                            type(e).__name__,
+                        )
                     self._last_git_fetch = now
             else:
                 logger.debug(

@@ -32,7 +32,18 @@ class Events(InlineUnit):
     async def _message_handler(self: "InlineManager", message):
         """Processes incoming messages"""
         if not message.is_private:
-            return
+            stuff = next(
+                (
+                    mod
+                    for mod in self._allmodules.modules
+                    if mod.__class__.__name__ == "InlineStuff"
+                ),
+                None,
+            )
+            if stuff is None or not getattr(
+                stuff, "_bot_commands_enabled", lambda: False
+            )():
+                return
 
         wrapped_message = self._bot_message(message)
         match True:
@@ -45,6 +56,8 @@ class Events(InlineUnit):
         for mod in self._allmodules.modules:
             if (
                 not hasattr(mod, "bot_watcher")
+                or not message.is_private
+                and mod.__class__.__name__ != "InlineStuff"
                 or wrapped_message.text == "/start"
                 and mod.__class__.__name__ != "InlineStuff"
             ):

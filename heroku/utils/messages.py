@@ -457,9 +457,7 @@ async def answer(
                 reply_markup=reply_markup,
             )
 
-        if reply_markup or not getattr(
-            getattr(message.client, "heroku_me", None), "premium", False
-        ):
+        if reply_markup:
             inline = message.client.loader.inline
             form_kwargs = {
                 key: kwargs[key]
@@ -780,8 +778,14 @@ def has_media(message: Message) -> bool:
 
 BOT_UI = {
     "ru": {
+        "hub_title": "nexors",
         "hub_desc": "Настройка юзербота. Текущий префикс: <code>{prefix}</code>",
+        "bot_line": "Бот: <code>@{username}</code>",
+        "bot_line_off": "Бот: <code>не подключён</code>",
+        "bot_mode_on": "Команды через бота",
+        "bot_mode_off": "Команды через юзербота",
         "config": "Конфигурация",
+        "bot": "Бот",
         "language": "Язык",
         "prefix": "Префикс",
         "backups": "Бэкапы",
@@ -795,8 +799,14 @@ BOT_UI = {
         "global_prefix": "общий",
     },
     "en": {
+        "hub_title": "nexors",
         "hub_desc": "Userbot settings. Current prefix: <code>{prefix}</code>",
+        "bot_line": "Bot: <code>@{username}</code>",
+        "bot_line_off": "Bot: <code>not connected</code>",
+        "bot_mode_on": "Commands via bot",
+        "bot_mode_off": "Commands via userbot",
         "config": "Configuration",
+        "bot": "Bot",
         "language": "Language",
         "prefix": "Prefix",
         "backups": "Backups",
@@ -816,36 +826,53 @@ def bot_ui(lang) -> dict:
     return BOT_UI.get("en" if str(lang or "").lower().startswith("en") else "ru", BOT_UI["ru"])
 
 
-def bot_settings_root(prefix: str, lang: str = "ru", show_owners: bool = True) -> str:
+def bot_settings_root(
+    prefix: str,
+    lang: str = "ru",
+    show_owners: bool = True,
+    *,
+    bot_username: str = "",
+    bot_commands: bool = False,
+    guest_supported: bool = False,
+) -> str:
     t = bot_ui(lang)
+    bot_line = (
+        f"<blockquote>{t['bot_line'].format(username=escape_html(bot_username))}<br>"
+        f"{t['bot_mode_on'] if bot_commands else t['bot_mode_off']}"
+        f" · guest: {'on' if guest_supported else 'off'}</blockquote>"
+        if bot_username
+        else f"<blockquote>{t['bot_line_off']}</blockquote>"
+    )
     rows = [
         rich_button_row(
             [
                 (t["config"], "nx:cfg"),
+                (t["bot"], "nx:bot"),
+            ]
+        ),
+        rich_button_row(
+            [
                 (t["language"], "nx:lang"),
-            ]
-        ),
-        rich_button_row(
-            [
                 (t["prefix"], "nx:prefix"),
+            ]
+        ),
+        rich_button_row(
+            [
                 (t["backups"], "nx:backup"),
-            ]
-        ),
-        rich_button_row(
-            [
                 (t["modules"], "nx:help"),
-                *([(t["owners"], "nx:owners")] if show_owners else []),
             ]
         ),
         rich_button_row(
             [
+                *([(t["owners"], "nx:owners")] if show_owners else []),
                 (t["restart"], "nx:restart"),
-                (t["close"], "nx:close"),
             ]
         ),
+        rich_button_row([(t["close"], "nx:close")]),
     ]
     return (
-        f"<h1>nexors</h1>\n"
-        f"<p>{t['hub_desc'].format(prefix=escape_html(prefix))}</p>\n"
+        f"<h1>{t['hub_title']}</h1>\n"
+        f"<blockquote>{t['hub_desc'].format(prefix=escape_html(prefix))}</blockquote>\n"
+        f"{bot_line}\n"
         + "\n".join(rows)
     )

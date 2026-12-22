@@ -177,13 +177,13 @@ class HerokuAiMod(loader.Module):
             ),
             loader.ConfigValue(
                 "check_malicious",
-                True,
+                False,
                 lambda: self.strings["_cfg_check_malicious"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
                 "fix_errors",
-                True,
+                False,
                 lambda: self.strings["_cfg_fix_errors"],
                 validator=loader.validators.Boolean(),
             ),

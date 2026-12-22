@@ -47,6 +47,7 @@ from ._internal import (
 )
 from .tl_cache import CustomTelegramClient
 from .types import BotInlineCall, Module, CoreOverwriteError
+from .utils.design import rich_button_row
 
 INTERNET_ERRORS = (
     TimeoutError,
@@ -498,9 +499,30 @@ class TelegramLogsHandler(logging.Handler):
     ):
         chunks = (
             item.message
-            + "\n\n<b>🪐 Full traceback:</b>\n"
+            + "\n\n<b>Full traceback:</b>\n"
             + f'<pre><code class="language-python">{item.full_stack}</code></pre>'
         )
+
+        chunks = list(utils.smart_split(*herokutl.extensions.html.parse(chunks), 4096))
+
+        try:
+            await call.edit(rich_message=chunks[0])
+        except Exception:
+            await call.edit(chunks[0])
+
+        thread_id = call.message.message_thread_id
+
+        for chunk in chunks[1:]:
+            try:
+                await bot.send_rich_message(
+                    chat_id=call.chat_id,
+                    html=chunk,
+                    message_thread_id=thread_id,
+                )
+            except Exception:
+                await bot.send_message(
+                    chat_id=call.chat_id, text=chunk, message_thread_id=thread_id
+                )
 
         chunks = list(utils.smart_split(*herokutl.extensions.html.parse(chunks), 4096))
 
@@ -572,24 +594,23 @@ class TelegramLogsHandler(logging.Handler):
                     ).get("disable_internet_warn", False):
                         continue
 
+                    inline = self._mods[client_id].inline
+                    token = utils.rand(24)
+                    inline._custom_map[token] = {
+                        "handler": self._show_full_trace,
+                        "args": (inline.bot, item[0]),
+                        "force_me": True,
+                    }
+                    html = (
+                        (item[0].message or "")
+                        + "\n"
+                        + rich_button_row([("Full traceback", token)])
+                    )
                     funcs.append(
                         functools.partial(
-                            self._mods[client_id].inline.bot.send_message,
+                            inline.bot.send_rich_message,
                             self._mods[client_id].logchat,
-                            item[0].message,
-                            reply_markup=self._mods[client_id].inline.generate_markup(
-                                [
-                                    {
-                                        "text": "🪐 Full traceback",
-                                        "callback": self._show_full_trace,
-                                        "args": (
-                                            self._mods[client_id].inline.bot,
-                                            item[0],
-                                        ),
-                                        "force_me": True,
-                                    },
-                                ],
-                            ),
+                            html=html,
                             message_thread_id=topic_id,
                         )
                     )

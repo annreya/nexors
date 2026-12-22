@@ -11,15 +11,26 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 import contextlib
+import logging
 import random
 import re
 import string
 import time
 
-from herokutl.tl.types import Message
+from herokutl.tl.functions.messages import SetBotGuestChatResultRequest
+from herokutl.tl.types import (
+    InputBotInlineMessageRichMessage,
+    InputBotInlineResult,
+    InputRichMessageHTML,
+    Message,
+)
+from herokutl.utils import get_peer_id
+from .._internal import normalize_rich_html
 
 from .. import loader, main, translations, utils
 from ..inline.types import BotInlineCall, BotInlineMessage, InlineCall
+logger = logging.getLogger(__name__)
+
 from ..utils.design import (
     decode_button_data,
     prepare_html_for_client,
@@ -172,7 +183,170 @@ class InlineStuff(loader.Module):
             self._user_prefix(uid),
             self._bot_lang(uid),
             show_owners=uid == self._client.tg_id,
+            bot_username=self.inline.bot_username or "",
+            bot_commands=self._bot_commands_enabled(),
+            guest_supported=self._bot_guest_supported(),
         )
+
+    def _bot_commands_enabled(self) -> bool:
+        return bool(self.get("bot_commands", False))
+
+    def _bot_guest_supported(self) -> bool:
+        if self._db.get("heroku.inline", "guest_supported", False):
+            return True
+        try:
+            return bool(getattr(self.inline._bot_client.heroku_me, "bot_guestchat", False))
+        except Exception:
+            return False
+
+    def _bot_panel(self, uid: int, notice: str = "") -> str:
+        en = self._bot_lang(uid) == "en"
+        enabled = self._bot_commands_enabled()
+        guest = self._bot_guest_supported()
+        username = self.inline.bot_username or ""
+        if en:
+            title = "Bot"
+            status = (
+                f"Bot: <code>@{utils.escape_html(username)}</code>"
+                if username
+                else "Bot is not connected"
+            )
+            mode = "Commands are handled by the bot" if enabled else "Commands are handled by the userbot"
+            guest_text = (
+                "Guest mode: available"
+                if guest
+                else "Guest mode: off. Enable Guest Mode in @BotFather Mini App"
+            )
+            toggle = "Disable bot commands" if enabled else "Enable bot commands"
+            back = "Back"
+        else:
+            title = "Бот"
+            status = (
+                f"Бот: <code>@{utils.escape_html(username)}</code>"
+                if username
+                else "Бот не подключён"
+            )
+            mode = (
+                "Команды выполняет бот" if enabled else "Команды выполняет юзербот"
+            )
+            guest_text = (
+                "Гостевой режим: доступен"
+                if guest
+                else "Гостевой режим: выключен — включите Guest Mode в Mini App @BotFather"
+            )
+            toggle = "Выключить команды через бота" if enabled else "Включить команды через бота"
+            back = "Назад"
+        parts = [
+            f"<h1>{title}</h1>",
+            f"<blockquote>{status}<br>{mode}<br>{guest_text}</blockquote>",
+        ]
+        if notice:
+            parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+        rows = [
+            rich_button_row([(toggle, "nx:bot:toggle")]),
+            rich_button_row([(back, "nx:menu")]),
+        ]
+        parts.extend(rows)
+        return "\n".join(parts)
+
+    async def _execute_bot_command(
+        self, text: str, sender_id: int, chat_id: int
+    ) -> str | None:
+        raw = (text or "").strip()
+        if not raw:
+            return None
+        bot_user = (self.inline.bot_username or "").lower()
+        if bot_user:
+            raw = " ".join(
+                part for part in raw.split()
+                if part.strip("@,.").lower() != bot_user
+            ).strip()
+        if not raw:
+            return None
+        prefixes = utils.user_prefixes(
+            self._db, main.__name__, sender_id, self._client.tg_id
+        )
+        prefix = next(
+            (p for p in sorted(prefixes, key=len, reverse=True) if raw.startswith(p)),
+            None,
+        )
+        if not prefix:
+            return None
+        body = raw[len(prefix):].strip()
+        if not body:
+            return None
+        first = body.split(maxsplit=1)[0]
+        cmd = first.split("@", 1)[0].lower()
+        if cmd in {"start", "menu", "settings"} and len(body.split()) == 1:
+            return None
+        txt, handler = self.allmodules.dispatch(cmd)
+        if not handler:
+            return None
+        rest = body[len(first):]
+        capture = _BotCaptureClient(self._client)
+        fake = _BotCommandMessage(
+            capture,
+            text=f"{prefix}{txt}{rest}",
+            chat_id=chat_id,
+            sender_id=sender_id,
+        )
+        try:
+            await handler(fake)
+        except Exception as e:
+            logger.exception("Bot command %s failed", cmd)
+            return (
+                "<blockquote>Ошибка выполнения команды: "
+                + utils.escape_html(str(e) or type(e).__name__)
+                + "</blockquote>"
+            )
+        html = capture.rich_message or capture.plain_message
+        if html and not capture.rich_message:
+            html = f"<blockquote>{html}</blockquote>"
+        return html
+
+    @loader.need_update("guest_message")
+    async def guest_command_handler(self, update):
+        if not self._bot_commands_enabled():
+            return
+        u = getattr(update, "original_update", None) or getattr(update, "update", None) or update
+        query_id = getattr(u, "query_id", None)
+        msg = getattr(u, "message", None)
+        if query_id is None or msg is None:
+            return
+        try:
+            from_id = getattr(msg, "from_id", None)
+            sender_id = get_peer_id(from_id) if from_id is not None else get_peer_id(msg.peer_id)
+            chat_id = get_peer_id(msg.peer_id)
+        except Exception:
+            logger.debug("Cannot resolve guest query peer", exc_info=True)
+            return
+        if not self._bot_allowed(sender_id):
+            return
+        text = getattr(msg, "message", "") or ""
+        try:
+            html = await self._execute_bot_command(text, sender_id, chat_id)
+        except Exception:
+            logger.exception("Guest command failed")
+            return
+        if not html:
+            html = (
+                "<blockquote>Команда не найдена или недоступна. "
+                "Напишите <code>/start</code> боту для списка возможностей.</blockquote>"
+            )
+        result = InputBotInlineResult(
+            id=utils.rand(20),
+            type="article",
+            title="nexors",
+            send_message=InputBotInlineMessageRichMessage(
+                rich_message=InputRichMessageHTML(html=normalize_rich_html(html))
+            ),
+        )
+        try:
+            await self.inline._bot_client(
+                SetBotGuestChatResultRequest(query_id=query_id, result=result)
+            )
+        except Exception:
+            logger.exception("Unable to answer guest query")
 
     def _onboarding_welcome(self, uid: int) -> str:
         if self._bot_lang(uid) == "en":
@@ -663,6 +837,20 @@ class InlineStuff(loader.Module):
                 await call.edit(rich_message=await self._owners_html(uid))
             return
 
+        if action == "bot":
+            sub = parts[2] if len(parts) > 2 else ""
+            if sub == "toggle":
+                enabled = not self._bot_commands_enabled()
+                self.set("bot_commands", enabled)
+                await answer("Сохранено" if self._bot_lang(uid) != "en" else "Saved")
+                with contextlib.suppress(Exception):
+                    await call.edit(rich_message=self._bot_panel(uid))
+                return
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=self._bot_panel(uid))
+            return
+
         if action == "restart":
             await answer()
             html = (
@@ -689,6 +877,19 @@ class InlineStuff(loader.Module):
                         message.chat_id,
                         "Доступ к настройкам юзербота есть только у владельца и его овнеров.",
                     )
+            return
+
+        is_private_chat = not str(message.chat_id).startswith("-")
+        if not is_private_chat:
+            if self._bot_commands_enabled():
+                html = await self._execute_bot_command(
+                    text, uid, message.chat_id
+                )
+                if html:
+                    with contextlib.suppress(Exception):
+                        await self.inline.bot.send_rich_message(
+                            message.chat_id, html=html
+                        )
             return
 
         if text == "/profile":
@@ -744,6 +945,17 @@ class InlineStuff(loader.Module):
                 await self.inline.bot.send_rich_message(message.chat_id, html=html)
             return
 
+        if (
+            self._bot_commands_enabled()
+            and not text.startswith("/")
+            and text
+        ):
+            html = await self._execute_bot_command(text, uid, message.chat_id)
+            if html:
+                with contextlib.suppress(Exception):
+                    await self.inline.bot.send_rich_message(message.chat_id, html=html)
+                return
+
         pending = self._pending.get(uid)
         if pending:
             if pending.get("kind") == "prefix":
@@ -767,3 +979,107 @@ class InlineStuff(loader.Module):
         await message.answer(self.strings["prefix_reset"])
         self.db.set("heroku.main", "command_prefix", ".")
         self.db.set("heroku.main", "command_prefix_aliases", [])
+
+class _BotCaptureClient:
+    def __init__(self, owner_client):
+        self._owner = owner_client
+        self.rich_message = None
+        self.plain_message = None
+        self.parse_mode = "HTML"
+        self.loader = getattr(owner_client, "loader", None)
+        self.heroku_me = getattr(owner_client, "heroku_me", None)
+        self.tg_id = getattr(owner_client, "tg_id", None)
+        self.dispatcher = getattr(owner_client, "dispatcher", None)
+
+    def __getattr__(self, name):
+        return getattr(self._owner, name)
+
+    def capture_plain(self, text):
+        if text is None or self.rich_message or self.plain_message is not None:
+            return
+        text = str(text)
+        if "<" in text and ">" in text:
+            self.plain_message = text
+        else:
+            self.plain_message = utils.escape_html(text).replace("\n", "<br>")
+
+    def capture_rich(self, html):
+        if html:
+            self.rich_message = html
+
+    async def edit_rich_message(self, entity, message, html=None, **kwargs):
+        self.capture_rich(html)
+        return message
+
+    async def send_rich_message(self, entity, html=None, **kwargs):
+        self.capture_rich(html)
+        return None
+
+    async def edit_message(self, entity, message_id=None, text=None, **kwargs):
+        self.capture_plain(text)
+        return None
+
+    async def send_message(self, entity, text=None, **kwargs):
+        self.capture_plain(text)
+        return None
+
+    async def send_file(self, entity, file=None, caption=None, **kwargs):
+        self.capture_plain(caption)
+        return None
+
+    async def delete_messages(self, *args, **kwargs):
+        return True
+
+
+class _BotCommandMessage:
+    def __init__(self, capture, *, text, chat_id, sender_id):
+        self.client = capture
+        self._capture = capture
+        self.peer_id = chat_id
+        self.chat_id = chat_id
+        self.sender_id = sender_id
+        self.id = 0
+        self.message = text
+        self.raw_text = text
+        self.text = text
+        self.out = True
+        self.via_bot_id = None
+        self.fwd_from = None
+        self.media = None
+        self.reply_to = None
+        self.reply_to_msg_id = None
+        self.entities = []
+        self.is_private = not str(chat_id).startswith("-")
+        self.is_group = str(chat_id).startswith("-")
+        self.is_channel = False
+        self.mentioned = True
+        self.message_thread_id = None
+
+    async def edit(self, *args, **kwargs):
+        rich = kwargs.get("rich_message")
+        if rich:
+            self._capture.capture_rich(rich)
+        if args:
+            self._capture.capture_plain(args[0])
+        elif kwargs.get("text") is not None:
+            self._capture.capture_plain(kwargs["text"])
+        return self
+
+    async def respond(self, text=None, **kwargs):
+        self._capture.capture_plain(text)
+        return self
+
+    async def reply(self, text=None, **kwargs):
+        return await self.respond(text, **kwargs)
+
+    async def answer(self, text=None, **kwargs):
+        return await self.respond(text, **kwargs)
+
+    async def edit_text(self, text=None, **kwargs):
+        return await self.edit(text, **kwargs)
+
+    async def delete(self, *args, **kwargs):
+        return True
+
+    async def get_chat(self):
+        return None

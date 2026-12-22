@@ -334,6 +334,13 @@ class InlineManager(
             self._bot_client.heroku_me = bot_me
             self.bot_username = next((username for username in (bot_me.username, *(x.username for x in bot_me.usernames or () if x.active)) if username), None)
             self.bot_id = bot_me.id
+            with contextlib.suppress(Exception):
+                self._db.set("heroku.inline", "bot_username", self.bot_username)
+                self._db.set(
+                    "heroku.inline",
+                    "guest_supported",
+                    bool(getattr(bot_me, "bot_guestchat", False)),
+                )
         except (
             AccessTokenExpiredError,
             AccessTokenInvalidError,
@@ -370,6 +377,10 @@ class InlineManager(
             return result
 
         self.init_complete = True
+
+        with contextlib.suppress(Exception):
+            asyncio.ensure_future(self._apply_bot_defaults())
+            asyncio.ensure_future(self._configure_botfather_privacy())
 
         try:
             _folders = await self._client(GetDialogFiltersRequest())

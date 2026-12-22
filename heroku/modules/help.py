@@ -116,16 +116,10 @@ class Help(loader.Module):
                 names.append(command)
         return names
 
-    def _commands_quote(self, commands: list[str]) -> str:
+    def _commands_mono(self, commands: list[str]) -> str:
         if not commands:
-            return "—"
-
-        items = [f"<code>{utils.escape_html(name)}</code>" for name in commands]
-        total = sum(len(name) + 5 for name in commands)
-        body = " · ".join(items)
-        if len(items) > 8 or total > 150:
-            return f"<blockquote expandable>{body}</blockquote>"
-        return f"<blockquote>{body}</blockquote>"
+            return ""
+        return "<code>" + " · ".join(utils.escape_html(name) for name in commands) + "</code>"
 
     async def _module_commands(self, message, module) -> list[str]:
         commands = []
@@ -142,17 +136,15 @@ class Help(loader.Module):
         return rich_button(label, f"nh:{action}:{arg}:{filter_}")
 
     def _render_table(self, rows: list[tuple[str, list[str], str, str]]) -> str:
-        lines = ["<table compact>"]
+        lines = []
         for name, commands, class_name, filter_ in rows:
             button = self._panel_button(name, "mod", class_name, filter_)
+            commands_html = self._commands_mono(commands)
             lines.append(
-                '<tr><td align="left" valign="top">'
-                + button
-                + '</td><td valign="top">'
-                + self._commands_quote(commands)
-                + "</td></tr>"
+                f"<p>{button}"
+                + (f" — {commands_html}" if commands_html else "")
+                + "</p>"
             )
-        lines.append("</table>")
         return "\n".join(lines)
 
     async def _build_help_html(self, message, force: bool, only_core: bool, only_loaded: bool, filter_: str) -> tuple[str, dict[str, int]]:
@@ -488,18 +480,6 @@ class Help(loader.Module):
 
     async def _show_panel(self, target, html: str):
         if isinstance(target, Message):
-            if getattr(self.inline, "init_complete", False):
-                with contextlib.suppress(Exception):
-                    sent = await self.inline.form(
-                        "nexors",
-                        message=target,
-                        rich_message=html,
-                        reply_markup=[],
-                        silent=True,
-                        ttl=600,
-                    )
-                    if sent:
-                        return sent
             return await utils.answer_with_media_fallback(target, rich_message=html)
         try:
             return await target.edit(rich_message=html, reply_markup=[])

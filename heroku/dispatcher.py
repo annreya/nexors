@@ -361,6 +361,43 @@ class CommandDispatcher:
         if not event.message.message:
             return False
 
+        inline = getattr(getattr(self._client, "loader", None), "inline", None)
+        bot_commands = False
+        if getattr(inline, "init_complete", False):
+            try:
+                stuff = self._modules.lookup("InlineStuff")
+                bot_commands = bool(
+                    stuff and getattr(stuff, "_bot_commands_enabled", lambda: False)()
+                )
+            except Exception:
+                bot_commands = False
+
+        if bot_commands and getattr(inline, "bot_username", None):
+            raw_text = event.message.message or ""
+            mention = "@" + inline.bot_username.lower()
+            if mention in raw_text.lower():
+                guest_ok = bool(
+                    getattr(
+                        getattr(getattr(inline, "_bot_client", None), "heroku_me", None),
+                        "bot_guestchat",
+                        False,
+                    )
+                )
+                if guest_ok:
+                    return False
+                cleaned = re.sub(
+                    rf"@{re.escape(inline.bot_username)}\b",
+                    "",
+                    raw_text,
+                    flags=re.IGNORECASE,
+                ).strip()
+                if cleaned and cleaned != raw_text:
+                    event.message.message = cleaned
+                    message.message = cleaned
+                    with contextlib.suppress(Exception):
+                        message.text = cleaned
+                        message.raw_text = cleaned
+
         prefix, _switch_layout = utils.match_prefix(
             event.message.message, prefixes, _LAYOUT_TRANSLATION
         )
@@ -425,6 +462,16 @@ class CommandDispatcher:
 
         _cmd = _msg[len(prefix) :]
         command = _cmd.strip().split(maxsplit=1)[0]
+
+        if (
+            bot_commands
+            and getattr(inline, "init_complete", False)
+            and getattr(message, "is_private", False)
+            and utils.get_chat_id(message) == getattr(inline, "bot_id", None)
+            and self._modules.dispatch(command.split("@", 1)[0])[1]
+        ):
+            return False
+
         tag = command.split("@", maxsplit=1)
 
         if len(tag) == 2:
