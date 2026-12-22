@@ -15,17 +15,27 @@
 import asyncio
 import collections
 import contextlib
+import datetime
 import html
 import inspect
 import logging
 from collections.abc import Callable
 import re
 import sys
+import time
 import traceback
 
+import herokutl
 from herokutl import events
 from herokutl.errors import FloodWaitError, RPCError
-from herokutl.tl.types import Message
+from herokutl.tl.functions.messages import SaveDraftRequest
+from herokutl.tl.types import (
+    InputReplyToMessage,
+    Message,
+    MessageReplyHeader,
+    PeerUser,
+    UpdateDraftMessage,
+)
 
 from . import main, security, utils
 from ._event_filters import ALL_TAGS, find_failed_tag
@@ -45,6 +55,58 @@ _LAYOUT_TRANSLATION = str.maketrans(
     "`qwertyuiop[]asdfghjkl;'zxcvbnm,./~@#$%^&QWERTYUIOP{}ASDFGHJKL:\"|ZXCVBNM<>?"
     + 'ёйцукенгшщзхъфывапролджэячсмитьбю.Ё"№;%:?ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭ/ЯЧСМИТЬБЮ,',
 )
+
+
+def parse_draft_command(
+    text: str,
+    prefixes: list[str],
+    translation: dict[int, str] | None = None,
+) -> str | None:
+    """Extract a command from a draft ending with a doubled active prefix.
+
+    Examples: ``.ping ..``, ``.echo hi ..``, ``&ping &&``. Layout-switched
+    prefixes (e.g. ``юping юю``) are accepted as well. A draft without a
+    known prefix or with an empty command is ignored.
+    """
+    if not isinstance(text, str):
+        return None
+
+    trimmed = text.rstrip()
+    if not trimmed:
+        return None
+
+    translation = _LAYOUT_TRANSLATION if translation is None else translation
+    best: tuple[str, str] | None = None
+    for prefix in prefixes or []:
+        if not prefix:
+            continue
+        candidates = [prefix * 2]
+        translated = prefix.translate(translation)
+        if translated and translated != prefix:
+            candidates.append(translated * 2)
+        for suffix in candidates:
+            if suffix and trimmed.endswith(suffix):
+                if best is None or len(suffix) > len(best[1]):
+                    best = (prefix, suffix)
+
+    if best is None:
+        return None
+
+    suffix_len = len(best[1])
+    command = trimmed[:-suffix_len].rstrip()
+    if not command:
+        return None
+
+    matched, _ = utils.match_prefix(command, prefixes, translation)
+    if matched is None or len(command) <= len(matched):
+        return None
+    if not command[len(matched) :].strip():
+        return None
+    return command
+
+
+class _DraftEvent:
+    """Minimal event shim for executing a command coming from a draft."""
 
 
 def _decrement_ratelimit(delay, data, key, severity):
@@ -93,6 +155,8 @@ class CommandDispatcher:
         self._cached_usernames.add(str(self._client.heroku_me.id))
 
         self.raw_handlers = []
+        self._draft_seen: dict[tuple[int, int], tuple[str, float]] = {}
+        self._draft_locks: dict[tuple[int, int], asyncio.Lock] = {}
 
     async def _handle_ratelimit(self, message: Message, func: Callable) -> bool:
         if await self.security.check(message, security.OWNER):
@@ -540,8 +604,230 @@ class CommandDispatcher:
             logger.exception("Unable to delete command selection")
         asyncio.ensure_future(self.future_dispatcher(func, message, self.command_exc))
 
+    @staticmethod
+    def _draft_reply_header(update, draft):
+        reply_to = getattr(draft, "reply_to", None)
+        top_msg_id = getattr(update, "top_msg_id", None)
+        if isinstance(reply_to, InputReplyToMessage):
+            top = getattr(reply_to, "top_msg_id", None) or top_msg_id
+            return MessageReplyHeader(
+                reply_to_msg_id=reply_to.reply_to_msg_id,
+                reply_to_top_id=top,
+                forum_topic=bool(top),
+            )
+        if top_msg_id:
+            return MessageReplyHeader(
+                reply_to_msg_id=top_msg_id,
+                reply_to_top_id=top_msg_id,
+                forum_topic=True,
+            )
+        return None
+
+    @staticmethod
+    def _trim_draft_entities(entities, text: str):
+        if not entities:
+            return []
+        limit = len(text.encode("utf-16-le")) // 2
+        trimmed = []
+        for entity in entities:
+            if entity.offset >= limit:
+                continue
+            length = min(entity.length, limit - entity.offset)
+            if length <= 0:
+                continue
+            if length == entity.length:
+                trimmed.append(entity)
+                continue
+            clone = type(entity).__new__(type(entity))
+            clone.__dict__.update(entity.__dict__)
+            clone.length = length
+            trimmed.append(clone)
+        return trimmed
+
+    async def _resolve_draft_peer(self, update):
+        peer = update.peer
+        input_chat = None
+        entity = None
+        try:
+            input_chat = await self._client.get_input_entity(peer)
+        except Exception:
+            logger.debug("Draft peer %s is not cached", peer, exc_info=True)
+        if input_chat is None:
+            try:
+                marked_id = herokutl.utils.get_peer_id(peer)
+                entity = await self._client.get_entity(marked_id)
+                input_chat = await self._client.get_input_entity(entity)
+            except Exception:
+                logger.debug("Unable to resolve draft peer %s", peer, exc_info=True)
+                return None, None
+        if entity is None:
+            with contextlib.suppress(Exception):
+                entity = await self._client.get_entity(peer)
+        return input_chat, entity
+
+    def _build_draft_message(self, update, text: str, input_chat, entity=None):
+        draft = update.draft
+        reply_to = self._draft_reply_header(update, draft)
+        entities = self._trim_draft_entities(getattr(draft, "entities", None), text)
+        message = Message(
+            id=0,
+            peer_id=update.peer,
+            date=datetime.datetime.now(datetime.timezone.utc),
+            message=text,
+            out=False,
+            mentioned=True,
+            from_id=PeerUser(self._client.tg_id),
+            reply_to=reply_to,
+            entities=entities,
+        )
+        message._finish_init(self._client, {}, input_chat)
+        message.out = False
+        if entity is not None:
+            message._chat = entity
+            message._input_chat = input_chat
+        if getattr(message, "_sender", None) is None:
+            message._sender = getattr(self._client, "heroku_me", None)
+
+        target_id = None
+        if reply_to is not None:
+            target_id = getattr(reply_to, "reply_to_msg_id", None)
+
+        async def _draft_edit(*args, **kwargs):
+            if not kwargs and (
+                not args
+                or len(args) == 1
+                and (args[0] is None or args[0] == "")
+            ):
+                return message
+            message.out = False
+            return await utils.answer(message, *args, **kwargs)
+
+        async def _draft_delete(*_args, **_kwargs):
+            return True
+
+        async def _draft_reply(*args, **kwargs):
+            kwargs.pop("reply_to", None)
+            return await message.respond(*args, **kwargs)
+
+        async def _draft_get_reply(*_args, **_kwargs):
+            if not target_id:
+                return None
+            try:
+                return await self._client.get_messages(update.peer, ids=target_id)
+            except Exception:
+                logger.debug("Failed to fetch draft reply target", exc_info=True)
+                return None
+
+        message.edit = _draft_edit
+        message.delete = _draft_delete
+        message.reply = _draft_reply
+        message.get_reply_message = _draft_get_reply
+        return message
+
+    async def _handle_draft_update(self, update: UpdateDraftMessage):
+        """Execute `.command ..` from a draft without sending the command itself."""
+        peer = getattr(update, "peer", None)
+        if peer is None:
+            return
+
+        chat_id = herokutl.utils.resolve_id(herokutl.utils.get_peer_id(peer))[0]
+        key = (chat_id, getattr(update, "top_msg_id", None) or 0)
+        lock = self._draft_locks.setdefault(key, asyncio.Lock())
+
+        async with lock:
+            draft = getattr(update, "draft", None)
+            text = getattr(draft, "message", None) or ""
+            if not text.strip():
+                self._draft_seen.pop(key, None)
+                return
+
+            prefixes = utils.user_prefixes(
+                self._db, main.__name__, self._client.tg_id, self._client.tg_id
+            )
+            command_text = parse_draft_command(text, prefixes, _LAYOUT_TRANSLATION)
+            if not command_text:
+                self._draft_seen.pop(key, None)
+                return
+
+            blacklist_chats = self._db.get(main.__name__, "blacklist_chats", [])
+            whitelist_chats = self._db.get(main.__name__, "whitelist_chats", [])
+            if chat_id in blacklist_chats or (
+                whitelist_chats and chat_id not in whitelist_chats
+            ):
+                return
+
+            matched_prefix, switch_layout = utils.match_prefix(
+                command_text, prefixes, _LAYOUT_TRANSLATION
+            )
+            if matched_prefix is None:
+                return
+            translated = (
+                str.translate(command_text, _LAYOUT_TRANSLATION)
+                if switch_layout
+                else command_text
+            )
+            command_body = translated[len(matched_prefix) :].strip()
+            if not command_body:
+                return
+            tag = command_body.split(maxsplit=1)[0].split("@", maxsplit=1)[0].lower()
+            _, handlers = self._modules.dispatch_candidates(tag)
+            if not handlers:
+                self._draft_seen.pop(key, None)
+                logger.debug("Draft command ignored (unknown): %r", command_text)
+                return
+
+            now = time.monotonic()
+            last = self._draft_seen.get(key)
+            if last and last[0] == command_text and now - last[1] < 5.0:
+                logger.debug("Draft command duplicate ignored: %r", command_text)
+                return
+
+            input_chat, entity = await self._resolve_draft_peer(update)
+            if input_chat is None:
+                return
+
+            self._draft_seen[key] = (command_text, now)
+            try:
+                await self._client(SaveDraftRequest(peer=input_chat, message=""))
+            except Exception:
+                logger.debug("Failed to clear draft in chat %s", chat_id, exc_info=True)
+
+            message = self._build_draft_message(
+                update, command_text, input_chat, entity
+            )
+            event = _DraftEvent()
+            event.message = message
+            event.original_update = update
+            event.sender_id = self._client.tg_id
+            event.chat_id = message.chat_id
+            event.out = True
+            event.mentioned = True
+            event.is_private = message.is_private
+            event.is_group = message.is_group
+            event.is_channel = message.is_channel
+            event.sticker = None
+            event.dice = None
+            event.audio = None
+            event.via_bot_id = None
+            event.reactions = None
+            event.edit_date = None
+
+            result = await self._handle_command(event)
+            if not result:
+                return
+            message, _, _, func = result
+            logger.debug("Draft command accepted: %r", command_text)
+            asyncio.ensure_future(
+                self.future_dispatcher(func, message, self.command_exc)
+            )
+
     async def handle_raw(self, event: events.Raw):
         """Handle raw events."""
+        if isinstance(event, UpdateDraftMessage):
+            try:
+                await self._handle_draft_update(event)
+            except Exception:
+                logger.exception("Error in draft command handler")
         for handler in self.raw_handlers:
             if isinstance(event, tuple(handler.updates)):
                 try:

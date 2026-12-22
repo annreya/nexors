@@ -189,7 +189,14 @@ class Help(loader.Module):
                 or getattr(mod, "inline_handlers", None)
             )
             if not has_entries:
-                no_commands.append((self._display_name(mod), is_core))
+                description = (inspect.getdoc(mod) or "").strip().splitlines()
+                no_commands.append(
+                    (
+                        self._display_name(mod),
+                        is_core,
+                        description[0] if description else "",
+                    )
+                )
                 continue
 
             visible.append(
@@ -230,9 +237,18 @@ class Help(loader.Module):
                 + "</details>"
             )
         if force and no_commands:
-            names = sorted({name for name, _ in no_commands}, key=str.lower)
+            unique = {}
+            for name, _is_core, description in no_commands:
+                unique.setdefault(name, description)
+            names = sorted(unique, key=str.lower)
             items = "<br>".join(
-                f"<code>{utils.escape_html(name)}</code>" for name in names
+                f"<b>{utils.escape_html(name)}</b>"
+                + (
+                    f" — {utils.escape_html(unique[name])}"
+                    if unique[name]
+                    else ""
+                )
+                for name in names
             )
             parts.append(
                 f"<details><summary><b>{utils.escape_html(self._text('rich_no_commands', 'Без команд'))} ({len(names)})</b></summary>"
@@ -341,6 +357,12 @@ class Help(loader.Module):
             if class_name in disabled
             else self._text("ui_disable", "Выключить")
         )
+        hidden_modules = self.get("hide", [])
+        hide_label = (
+            self._text("ui_show", "Показать")
+            if class_name in hidden_modules
+            else self._text("ui_hide", "Скрыть")
+        )
         parts.append(
             rich_button_row(
                 [
@@ -355,10 +377,17 @@ class Help(loader.Module):
         parts.append(
             rich_button_row(
                 [
+                    (hide_label, f"nh:hide:{class_name}:{filter_}"),
                     (
                         self._text("ui_unload", "Удалить"),
                         f"nh:unload:{class_name}:{filter_}",
                     ),
+                ]
+            )
+        )
+        parts.append(
+            rich_button_row(
+                [
                     (
                         self._text("ui_back", "Назад"),
                         f"nh:home:0:{filter_}",
@@ -689,6 +718,27 @@ class Help(loader.Module):
 
         if action == "file":
             await self._send_module_file(call, module)
+            return
+
+        if action == "hide":
+            hidden_modules = self.get("hide", [])
+            class_name = module.__class__.__name__
+            if class_name in hidden_modules:
+                hidden_modules = [name for name in hidden_modules if name != class_name]
+                hidden = False
+            else:
+                hidden_modules = [*hidden_modules, class_name]
+                hidden = True
+            self.set("hide", hidden_modules)
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_hidden", "Модуль скрыт")
+                    if hidden
+                    else self._text("toast_shown", "Модуль показан")
+                )
+            html = await self._build_module_html(ctx, module, True, filter_)
+            with contextlib.suppress(Exception):
+                await self._show_panel(call, html)
             return
 
         if action == "toggle":

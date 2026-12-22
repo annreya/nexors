@@ -66,6 +66,8 @@ QUESTIONS = [
 
 @loader.tds
 class LoaderRestrictor(loader.Module):
+    """Проверка знаний о безопасности перед установкой модулей"""
+
     strings = {"name": "LoaderRestrictor"}
 
     async def client_ready(self):

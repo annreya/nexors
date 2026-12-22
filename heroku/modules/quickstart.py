@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 @loader.tds
 class Quickstart(loader.Module):
-    """Notifies user about userbot installation"""
+    """Готовит служебный форум nexors-userbot с топиками и приветствие при первом запуске"""
 
     strings = {"name": "Quickstart"}
 
