@@ -357,28 +357,31 @@ def print_banner(banner: str):
 
 
 def check_commit_ancestor(repo, branch):
-    """Check if commit is ancestor of origin/master"""
+    """Check if commit is an ancestor of the remote branch (main or master)."""
     try:
         commit = repo.commit(branch).hexsha
         repo_path = repo.working_tree_dir or os.path.abspath(
             os.path.join(os.path.dirname(__file__), "..")
         )
-
-        proc = subprocess.run(
-            [
-                "git",
-                "merge-base",
-                "--is-ancestor",
-                commit,
-                "refs/remotes/origin/master",
-            ],
-            cwd=repo_path,
-            capture_output=True,
-            timeout=5,
-        )
-        if proc.returncode in (0, 1):
-            return proc.returncode == 0
-        return None
+        checked = False
+        for ref in (f"refs/remotes/origin/{branch}", "refs/remotes/origin/master"):
+            proc = subprocess.run(
+                [
+                    "git",
+                    "merge-base",
+                    "--is-ancestor",
+                    commit,
+                    ref,
+                ],
+                cwd=repo_path,
+                capture_output=True,
+                timeout=5,
+            )
+            if proc.returncode == 0:
+                return True
+            if proc.returncode == 1:
+                checked = True
+        return False if checked else None
     except (subprocess.TimeoutExpired, Exception):
         return None
 
