@@ -134,11 +134,11 @@ dmypy.json
 
 *__pycache__
 *.pyc
-heroku/api_token.py
-heroku/loaded_modules
+nexors/api_token.py
+nexors/loaded_modules
 loaded_modules
-heroku/debug_modules
-heroku*.session*
+nexors/debug_modules
+nexors*.session*
 sessions
 database-*.json
 *.swp
@@ -173,7 +173,7 @@ config.json
 vendor/
 Pipfile.lock
 
-heroku.log.*
+nexors.log.*
 unknown_errors.txt
 .modules_cache/
 .nexors-update-backups/

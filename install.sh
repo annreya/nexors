@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_NAME="nexors"
-MODULE_NAME="nexors"
+APP_NAME="Nexors"
+MODULE_NAME="Nexors"
 REPO_URL="${NEXORS_REPO_URL:-https://github.com/annreya/nexors.git}"
 VENV_DIR="${NEXORS_VENV_DIR:-.venv}"
 LOG_FILE="$PWD/nexors-install.log"
@@ -260,7 +260,7 @@ main() {
 
 	if [ "${NEXORS_FORCE_INSTALL:-0}" != "1" ] && existing="$(find_installed)"; then
 		cd "$existing"
-		info "nexors is already installed, starting..."
+		info "Nexors is already installed, starting..."
 		switch_branch
 		start_app "$@"
 		return

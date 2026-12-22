@@ -1,5 +1,5 @@
-# nexors Changelog
-## 🪐 nexors 2.3.0
+# Nexors Changelog
+## 🪐 Nexors 2.3.0
 
  - add `.setprefixes`, `.setprefix` now sets only one prefix
  - add unloading a module by replying to its file
@@ -12,10 +12,10 @@
  - improve inviting the inline bot to chats
  - fix newlines in rich messages
  - fix dependency installation on `-h` and `--help`
- - update nexors TL to 2.2.2, fixes crash on accounts with communities
+ - update Nexors TL to 2.2.2, fixes crash on accounts with communities
  - fix commands and hints to match actual behavior, rework ru/en texts
 
-## 🪐 nexors 2.2.0
+## 🪐 Nexors 2.2.0
 
  - add rich messages support (rich = True) with the {img} placeholder
  - add duplicate command dispatcher
@@ -45,7 +45,7 @@
  - improve look of .dlm with multiple modules
  - add missing strings to language packs, translate config descriptions
  - remove presets module
- - update nexors TL to 2.2.0 and clean up requirements
+ - update Nexors TL to 2.2.0 and clean up requirements
  - improve install.sh and add a workflow for testing it
  - fine-tune the installation script
  - add the universal installer to the installation command
@@ -76,7 +76,7 @@
  - fix pip output and TL library version check
  - move repository and assets to nexors-userbot
 
-## 🪐 nexors 2.1.0
+## 🪐 Nexors 2.1.0
 
  - fix security check in help
  - fix blockquote in config and info
@@ -93,7 +93,7 @@
  - fix chat creation
  - add category in config
  - fix addacc self reply logic
- - add -w and --wipe argument for python3 -m nexors for wipe session, databases, loaded modules
+ - add -w and --wipe argument for python3 -m Nexors for wipe session, databases, loaded modules
  - add duplicate alias warning with target command name
  - add -f and --force argument to owneradd
  - add -n and --nonick argument to owneradd
@@ -207,7 +207,7 @@
  - store bot's ID and user information in client instance
  - enhance reaction handling and improve message text update logic
 
-## 🪐 nexors 2.0.0
+## 🪐 Nexors 2.0.0
 
 - rework utils
 - add prefix to start message
@@ -324,7 +324,7 @@
 - fix restore button invoke
 - improve logging logic
 
-## 🪐 nexors 1.7.2
+## 🪐 Nexors 1.7.2
 
 - added autoupdate
 - updated TL library to 1.7.2
@@ -360,7 +360,7 @@
 - added quote for list commands in help
 - fix banner in .presets command
 
-## 🪐 nexors 1.7.1
+## 🪐 Nexors 1.7.1
 
 - fixed bug with web 
 - fixed bug with executor
@@ -377,7 +377,7 @@
 - fixed error with "method not mounted"
 - added bot polling sleep log to ignore filter
 
-## 🪐 nexors 1.7.0
+## 🪐 Nexors 1.7.0
 
 - added banner to ping
 - added config for emoji in config
@@ -398,9 +398,9 @@
 - updated inline bot stack
 - fix some bugs with buttons in inline
 
-## 🪐 nexors 1.6.8
+## 🪐 Nexors 1.6.8
 
-- Finally renamed to nexors and new Emoji
+- Finally renamed to Nexors and new Emoji
 - many changes and improvements
 - many bugs fixed, work sped up
 - replacing UpgradedEval with Executor
@@ -418,10 +418,10 @@
 - fixed bug with "bot.inline.send.message is never awaited"
 - added DJHost in info
 - added config for profile picture in info
-- added config for show "nexors" in info
+- added config for show "Nexors" in info
 - removed UnitHeta
 
-## 🌑 nexors 1.6.7
+## 🌑 Nexors 1.6.7
 
 - new design
 - added changelog command
@@ -430,14 +430,14 @@
 - fix strings
 - removed command pbe
   
-## 🌑 nexors 1.6.6
+## 🌑 Nexors 1.6.6
 
 - add ToThost, oracle, AWS, aeza and serv00 detection
 - fixed some bugs
 - update telethon version to 1.37.0
 - removed all languages excluding: Russian, English, Ukrainian
   
-## 🌑 nexors 1.6.6 beta
+## 🌑 Nexors 1.6.6 beta
 
 - formatting ruff
 - add webapp support in inline buttons
@@ -445,14 +445,14 @@
 - fix UnicodeDecodeError in windows
 - add a new language Ukrainian
 
-## 🌑 nexors 1.6.5
+## 🌑 Nexors 1.6.5
 
 - fixed several links
 - improved desing
 - Update to nexors-TL 2.0.8
 - other improvements and fixes...
  
-## 🌑 nexors 1.6.4
+## 🌑 Nexors 1.6.4
 
 - Completely remove Dragon support as redundant
 - Fix request_join error
@@ -466,7 +466,7 @@
 - https://github.com/ZetGoHack/nexors/issues/120
 - Other changes
 
-## 🌑 nexors 1.6.3
+## 🌑 Nexors 1.6.3
 
 - Add argument `item_type` to `db.pointer` to provide interface for NamedTuple objects
 - Add correct exception propagation to inline units
@@ -484,7 +484,7 @@
 - Migrate inline heta search to userbot instead of centralized service
 - Cosmetical changes
 
-## 🌑 nexors 1.6.2
+## 🌑 Nexors 1.6.2
 
 - Fix security issue with edited channel messages
 - Add interface to interact with raw pointer data (`.data` attribute)
@@ -515,7 +515,7 @@
 - Transfer all previously non-essential modules to core ones
 - Add alternative translation mechanism using YAML
 
-## 🌑 nexors 1.6.1
+## 🌑 Nexors 1.6.1
 
 - Remove miyahost from official hosts
 - Fix memory leak when using 1.6.0 inside Docker
@@ -523,7 +523,7 @@
 - Root out stats mechanism
 - Add French translation pack
 
-## 🌑 nexors 1.6.0
+## 🌑 Nexors 1.6.0
 
 - Bring support for Dragon Userbot modules
 - Make `db` attribute of `Modules` public
@@ -536,7 +536,7 @@
 - Fix command escaping when using layout translated prefix
 - Patch `.info`, `utils.answer` etc to support forums (topics)
 - Drop Okteto support
-- Show nexors platform and version in Telegram sessions list
+- Show Nexors platform and version in Telegram sessions list
 - New type `DragonModule`
 - New argument of `get_prefix` - `userbot`. Pass in `"dragon"` to get its prefix
 - New attribute of `Modules` - `dragon_modules`
@@ -574,17 +574,17 @@
 - EULA warning for lavHost and MiyaHost
 - Support for Python 3.10
 
-## 🌑 nexors 1.5.3
+## 🌑 Nexors 1.5.3
 
 - Add Uzbek, Turkish, German and Spanish translation packs
 - Fix module and command docs not being translated on-the-flight
 - Fix `RegExp` validator
 
-## 🌑 nexors 1.5.2
+## 🌑 Nexors 1.5.2
 
 - Change the behavior of `@loader.raw_handler` decorator to accept starred arguments instead of list-like value
 
-## 🌑 nexors 1.5.1
+## 🌑 Nexors 1.5.1
 
 - Fix `--no-web` arg
 - Fix `tglog_level` config option of module `Tester`
@@ -598,7 +598,7 @@
 - Add `invite_bot` parameter to `utils.asset_channel`
 - Add support for `String` validator's `min_len` and `max_len` parameters
 
-## 🌑 nexors 1.5.0
+## 🌑 Nexors 1.5.0
 
 - Fix `on_change` param processing in config
 - Fix incorrect commit in info for users with multiple origins
@@ -639,17 +639,17 @@
 - Reformat the whole code to match the desired code style
 - Rename `APIRatelimiter` -> `APILimiter`
 - Enable `joinChannel` and `importChatInvite` calls-by-external-modules blockage for all users by default
-- Completely drop nexors support due to legacy code, limits and removing of free tier
+- Completely drop Nexors support due to legacy code, limits and removing of free tier
 - Allow user to send code only once to prevent FloodWaits
 - Remove junk collector from tl cacher to keep old records so devs can access them w\o making new requests
 - Remove FTG License in fully changed files
 - Add official GoormIDE support
 
-## 🌑 nexors 1.4.2
+## 🌑 Nexors 1.4.2
 
 - Fix authorization error
 
-## 🌑 nexors 1.4.1
+## 🌑 Nexors 1.4.1
 
 - Add support for custom branches (e.g. for beta testers and users, who rolled back)
 - Fix automatic modules reactions
@@ -659,7 +659,7 @@
 - Refactor validators to be classes, not functions
 - Refactor typehints
 
-## 🌑 nexors 1.4.0
+## 🌑 Nexors 1.4.0
 
 - Add custom emojis filter to `utils.remove_html`
 - Fix `client.get_perms_cached`
@@ -671,7 +671,7 @@
 - Add targeted security for users and chats (`.tsec`)
 - Add support for `tg_level` in `.config Tester`
 - Add `-f` param to `.restart` and `.update`
-- Add platform-specific nexors emojis to premium users
+- Add platform-specific Nexors emojis to premium users
 - Add codepaces to `utils.get_named_platform`
 - Add `Presets` core module
 - Add handler for `/start` command in inlinebot with userbot info
@@ -680,18 +680,18 @@
 - Internal refactoring and typehints
 - Remove custom :obj:`BotInlineMessage` hook for :method:`answer`
 
-## 🌑 nexors 1.3.3
+## 🌑 Nexors 1.3.3
 
 - Fix typo, which broke `client.get_fulluser`
 
-## 🌑 nexors 1.3.2
+## 🌑 Nexors 1.3.2
 
 - Add `on_change` param to `loader.ConfigValue`
 - Rework commands\inline handlers\callback handlers\watchers registration and unload process
 - Rework tags processing
 - Add junk collector aka reloader to `Modules`
 
-## 🌑 nexors 1.3.1
+## 🌑 Nexors 1.3.1
 
 - Add caching to `utils.asset_channel`
 - Add `channel` param to `utils.asset_channel` to actually create a channel, not supergroup
@@ -700,7 +700,7 @@
 - Add new types: `PointerList`, `PointerDict`
 - Add `db.pointer`
 - Add `self.pointer` to module and library instances
-- Add support for multiaccounting on nexors
+- Add support for multiaccounting on Nexors
 - Add ability to edit only reply markup or only media of message, w/o touching the actual text
 - Add support for `@loader.command`-like commands in inline caller finder
 - Add `utils.find_caller`
@@ -725,7 +725,7 @@
 - Add animated emojis to core modules strings
 - Add trigger to toggle the appearence of custom emojis
 
-## 🌑 nexors 1.3.0
+## 🌑 Nexors 1.3.0
 
 - Patch stats so they correctly recognize links
 - Fix bug when `...` is being replaced with `..` (unnecessary prefix escape)
@@ -755,7 +755,7 @@
 - Replace `print` with `logging.info` in main script to make url visible in logs
 - Automatically react to module post in developer's channel if possible
 
-## 🌑 nexors 1.2.12
+## 🌑 Nexors 1.2.12
 
 - Automatically patch reply markup in inline form in the way, that edit stays available anyway
 - Do not unload inline form automatically, keep it for 10 minutes instead
@@ -763,7 +763,7 @@
 - Add `self.request_join`
 - Allow developers to declare `client_ready` without arguments
 
-## 🌑 nexors 1.2.11
+## 🌑 Nexors 1.2.11
 
 - Add support for lib attribute `version` (must be defined BEFORE `init` method)
 - Add `self.lookup` to libs
@@ -780,7 +780,7 @@
 - Automatically send photo as gif if possible in form
 - Update quickstart
 - New fields in nexorsInfo
-- Remove suffix `nexors` if user specified it somewhere below
+- Remove suffix `Nexors` if user specified it somewhere below
 - New exception handler
 - Fix back button in `.config <lib>`
 - New `.e` error format
@@ -788,7 +788,7 @@
 - Fix unload error in module without commands
 - Rework inline media processing on edit
 
-## 🌑 nexors 1.2.10
+## 🌑 Nexors 1.2.10
 
 - Completely drop fast_uploader support
 - Add :method:`utils.import_lib`
@@ -800,11 +800,11 @@
 - Add migration native modules db storage from `strings["name"]` to classname. ⚠️ Might break some stuff in the beginning in rare cases
 - Fix platform-specific config error
 
-## 🌑 nexors 1.2.9
+## 🌑 Nexors 1.2.9
 
 - Small patch which allows developer to specify audio metadata in form and `_edit_unit`
 
-## 🌑 nexors 1.2.8
+## 🌑 Nexors 1.2.8
 
 - Add automatic webpage bot unblock in the waker
 - Add secure boot feature
@@ -819,7 +819,7 @@
 - Deepsource fixes
 - Multiple languages with priority
 
-## 🌑 nexors 1.2.7
+## 🌑 Nexors 1.2.7
 
 - Add automatic proxy pass
 - Fix --no-web argument parsing
@@ -841,11 +841,11 @@
 - Properly remove items from series options through built-in configurator
 - Remove warning from web by replacing coroutine generation with `functools.partial`
 
-## 🌑 nexors 1.2.6
+## 🌑 Nexors 1.2.6
 
 - Add `forbid_joins.py` (to use it, download module from official repo with the same name)
 
-## 🌑 nexors 1.2.5
+## 🌑 Nexors 1.2.5
 
 - Add additional exit on restart to avoid port block
 - Add unloaded module name on `.unloadmod`
@@ -853,7 +853,7 @@
 - Add `loader.validators.Hidden`
 - Add `reply_markup` kwarg to `utils.answer`. This will automatically add buttons to plain message or edit buttons of inline unit
 - Add suggestion to join developer's channel on module load if available
-- Add `client.force_get_entity` to bypass nexors Cacher
+- Add `client.force_get_entity` to bypass Nexors Cacher
 - Add clickable link to loaded module message if specified meta developer is channel
 - Add support of `action` attributes for buttons ("action": "close", "action": "unload", "action": "answer")
 - Add log splitter between different clients of instance (if possible)
@@ -865,26 +865,26 @@
 - Update links in README
 - Remove nalinor from official repos until new modules appear
 
-## 🌑 nexors 1.2.4
+## 🌑 Nexors 1.2.4
 
 - Show current options in module config
 - Add new validators: `loader.validators.Union`, `loader.validators.NoneType`
-- Add additional nexors deps
+- Add additional Nexors deps
 - Fix `load_module` reattempt
 - Reorder database read-writes to make postgres the ladder
 - Make redis optional for non-cloud users
 - Add source to Pipfile
-- New nexors dependencies list in Pipfile
+- New Nexors dependencies list in Pipfile
 - External Redis database support
 - Mask more options in logs and .e output
 - Remove psycopg2 from requirements.txt
 - New installation banner
 - Add automatic blob->raw convertion in loader
-- Add banner with nexors installation status
+- Add banner with Nexors installation status
 - Reorder config saving in web
-- Fix `Unauthorized` error on nexors
+- Fix `Unauthorized` error on Nexors
 
-## 🌑 nexors 1.2.3
+## 🌑 Nexors 1.2.3
 
 - Add field `action` to inline buttons. You can pass there `close` to close inline form, `unload` to unload it from memory, `answer` & `text` | `show_alert` to answer callback query with message
 - Update docstrings in inline to match unified format
@@ -892,7 +892,7 @@
 - Fix :obj:`EntityCache` caching username `@None`
 - Fix typo in docstring
 
-## 🌑 nexors 1.2.2
+## 🌑 Nexors 1.2.2
 
 - Update gitignore for cloud deployments
 - Visual updater fixes
@@ -908,7 +908,7 @@
 - More meaningful errors in `self.inline.form`, `self.inline.gallery`, `self.inline.list` on user-side
 - Allow editing\adding media to form via `call.edit`. Currently supported: `photo`, `file`, `video`, `audio`, `gif`
 
-## 🌑 nexors 1.2.1
+## 🌑 Nexors 1.2.1
 
 - Add termux specific requirements
 - Refactor the app searching algorithm
@@ -916,9 +916,9 @@
 - Fix restart message not being edited
 - Add the waker
 
-## 🌑 nexors 1.2.0
+## 🌑 Nexors 1.2.0
 
-- Add full-featured nexors support with additional buildpacks
+- Add full-featured Nexors support with additional buildpacks
 - Notify which dependencies are being installed in .dlmod
 - Additional GeekTG compat layer
 - Fix logging chat
@@ -931,7 +931,7 @@
 - Add `ast.literal_eval` to config
 - Add explicit typecheck for `mod.config`
 
-## 🌑 nexors 1.1.28
+## 🌑 Nexors 1.1.28
 
 - Fix non-working param `share_link` in loader
 - Assure logging bot is a member of logchat
@@ -946,7 +946,7 @@
 - Add `add` and `remove` buttons to `Series` params
 - Do not unload form immediately, if `ttl` param was passed explicitly
 
-## 🌑 nexors 1.1.27
+## 🌑 Nexors 1.1.27
 
 - Reorder the steps of parsing in `loader.validators.Series`
 - Fix aliases (yet another time)
@@ -967,7 +967,7 @@
 - Add changelog
 - Remove redundant code in `database.py` as it literally does nothing
 
-## 🌑 nexors 1.1.26
+## 🌑 Nexors 1.1.26
 
 - Hopefully finally fix aliases being reset after restart
 - Remove redundant internal hook \_client_ready2
@@ -975,7 +975,7 @@
 - Add validator for each item to Series, remove separator
 - Add new validator: TelegramID
 
-## 🌑 nexors 1.1.25
+## 🌑 Nexors 1.1.25
 
 - Add separate messages on restart and full_restart. Second one is shown, when all modules are loaded
 - Suggest update if it is required by module
@@ -985,13 +985,13 @@
 - Update semantic generator in validators
 - Yet another protection from monkey-patching
 
-## 🌑 nexors 1.1.24
+## 🌑 Nexors 1.1.24
 
 - Add String and Link validators
 - Fix Series validator
 - Reformat core modules to use validators
 
-## 🌑 nexors 1.1.23
+## 🌑 Nexors 1.1.23
 
 - Add config validators (loader.validators, Boolean, Integer, Choice, Series)
 - Change info layout
@@ -1000,7 +1000,7 @@
 - Fix minor bugs
 - Fix aliases being reset after restart (aliases will now be available only when userbot is fully loaded)
 
-## 🌑 nexors 1.1.22
+## 🌑 Nexors 1.1.22
 
 - Fix bugs related to web, more specifically: Session save timing, adding more than 1 account and proper restart
 - Rework Dockerfiles so they work properly
@@ -1011,13 +1011,13 @@
 - Typehints update
 - Fix Okteto pinger messages removal
 
-## 🌑 nexors 1.1.21
+## 🌑 Nexors 1.1.21
 
 - Fix translation typos
 - Add nonick suggestion when adding user to group
 - Add entity caching
 
-## 🌑 nexors 1.1.20
+## 🌑 Nexors 1.1.20
 
 - Add legacy fs modules migration
 - Add ready asyncio Event to help track userbot loading process from outside
@@ -1027,27 +1027,27 @@
 - HTML-escape # meta developer:
 - Make self.animate available for core modules and modules, loaded from file
 
-## 🌑 nexors 1.1.19
+## 🌑 Nexors 1.1.19
 
 - Fix infinite loops
 - Add client-specific check of fs modules
 - Use classname of module, if it is possible to parse it with ast
 - Rework infinite loops stopping and modules instance placement
 
-## 🌑 nexors 1.1.18
+## 🌑 Nexors 1.1.18
 
 - Add notification about not exact match in help
 - Add automatic progress bar generation to self.fast_upload and self.fast_download
 - Make Mod ending in modules class name not mandatory
 
-## 🌑 nexors 1.1.17
+## 🌑 Nexors 1.1.17
 
 - Fix some weird looking code
 - Fix some emojies and translation issues
 - Add native lavHost support (.restart, .update) via internal API
 - Add utils.get_lang_flag()
 
-## 🌑 nexors 1.1.16
+## 🌑 Nexors 1.1.16
 
 - Fix config docstrings and html escaping
 - Fix typehints
@@ -1059,7 +1059,7 @@
 - Add default inline bot parse mode
 - Rename some core stuff which was not supposed to be used by external developers
 
-## 🌑 nexors 1.1.15
+## 🌑 Nexors 1.1.15
 
 - Add automatic database autofix and rollback if database was broken by module
 - Fix translation issues
@@ -1068,7 +1068,7 @@
 - Fix modules which are deleting from helphide
 - Automatically save db if it was edited via classic dictionary methods
 
-## 🌑 nexors 1.1.14
+## 🌑 Nexors 1.1.14
 
 - Fix utils.asset_channel()'s archive param
 - Fix defect, which forced installation from additional trusted repo, rather than from primary one if the file names are matched
@@ -1082,7 +1082,7 @@
 - Add utils.is_serializable(), utils.set_avatar()
 - Send very large (over 4096\*10 symbols) output in a file rather than in an inline list
 
-## 🌑 nexors 1.1.13
+## 🌑 Nexors 1.1.13
 
 - Fix processing commands on behalf of channel
 - Fix .settings Restart and Update
@@ -1092,26 +1092,26 @@
 - Properly censor known tokens in logs
 - Replace regex check in utils.check_url() with urllib parser
 
-## 🌑 nexors 1.1.12
+## 🌑 Nexors 1.1.12
 
 - Consider avoiding redundant requests to TG API in order to get the client id and rather using self.\_tg_id, which is now available for all modules
 
-## 🌑 nexors 1.1.11
+## 🌑 Nexors 1.1.11
 
 - Add fast uploader (self.fast_upload, self.fast_download)
 - Fix translations
 
-## 🌑 nexors 1.1.10
+## 🌑 Nexors 1.1.10
 
 - Add ability to download modules from many additional repos (e.g. you can download weather by morisummer via just .dlmod weather, and also list all available repos via .dlmod)
 
-## 🌑 nexors 1.1.9
+## 🌑 Nexors 1.1.9
 
 - Fix \_generate_markup in order that it automatically sets up callback hooks to \_custom_map if callback was passed in buttons
 - Add switch_inline_query and switch_inline_query_current_chat parsers
 - Fix minor issues
 
-## 🌑 nexors 1.1.8
+## 🌑 Nexors 1.1.8
 
 - Stuff, related to translation issues
 - Add self.get_prefix() to all modules, which returns current command prefix
@@ -1121,20 +1121,20 @@
 - Add trusted developers to quickstart message
 - Automatically switch language via quickstart message button
 
-## 🌑 nexors 1.1.7
+## 🌑 Nexors 1.1.7
 
 - Add self.animate function to all modules, which allows you to easily create fancy animations
 
-## 🌑 nexors 1.1.6
+## 🌑 Nexors 1.1.6
 
 - Allow and process callback field in result of inline query answer. You can also use this in your own functions. Simply pass prepare_callbacks=True to \_generate_markup
 - Generate InlineCall object on \_custom_map handlers
 
-## 🌑 nexors 1.1.5
+## 🌑 Nexors 1.1.5
 
 - Minor update: Allow passing disable_security and always_allow to buttons directly
 
-## 🌑 nexors 1.1.4
+## 🌑 Nexors 1.1.4
 
 - Ability to set inline bot username on setup (in web interface)
 - Fix inline help
@@ -1146,20 +1146,20 @@
 - Add utils.get_git_hash()
 - Add debugging mode for developers
 
-## 🌑 nexors 1.1.3
+## 🌑 Nexors 1.1.3
 
 - Finally (hopefully) fix config
 - Minor bug fixes related to inline form processing
 
-## 🌑 nexors 1.1.2
+## 🌑 Nexors 1.1.2
 
 - Add @loader.loop, which provides developers access to easy-to-make infinite loops. Wait for developers docs to update for more info
 
-## 🌑 nexors 1.1.1
+## 🌑 Nexors 1.1.1
 
 - Minor bug fixes
 
-## 🌑 nexors 1.1.0
+## 🌑 Nexors 1.1.0
 
 - Make inline commands' docstrings translatable
 - Introducing nexorsDynamicTranslate - the possibility for developers to translate their own modules to other language without usage of native translates
@@ -1180,151 +1180,151 @@
 - Rework slideshow so it runs in the background
 - Fix here, fix there, fix somewhere...
 
-## 🌑 nexors 1.0.29
+## 🌑 Nexors 1.0.29
 
 - Add option to control inline and callback handlers' security via loader decorators, including brand new @loader.inline_everyone
 - Refactor nexorsSecurity, especially the bounding mask control
 
-## 🌑 nexors 1.0.28
+## 🌑 Nexors 1.0.28
 
 - Add silent param to inline.form, inline.gallery, inline.list
 - Add photo param to inline.form
 - Add URL validator to inline.\_generate_markup
 - Ignore MessageIdInvalidError in .e
 
-## 🌑 nexors 1.0.27
+## 🌑 Nexors 1.0.27
 
 Thankfully to @bsolute, now we have a cool smart_split in utils. The messages are split without loosing formatting and emojies, preferably on line breakes / spaces.
 
-## 🌑 nexors 1.0.26
+## 🌑 Nexors 1.0.26
 
 - Add utils.smart_split which splits message in chunks of chunk_size, keeping parse_mode and entities in a right way (relocates 'em)
 - If response of utils.answer is too big to be sent in one particular message, it will be split in chunks of 4096 and sent via inline.list
 
-## 🌑 nexors 1.0.25
+## 🌑 Nexors 1.0.25
 
 - Add disable_security to inline forms, lists and galleries
 
-## 🌑 nexors 1.0.24
+## 🌑 Nexors 1.0.24
 
 - Okteto fixes (persistent uri, fix webpage)
 - Add utils.dnd, which allows to mute and archive peer
 - Security fixes for groups (not super\mega groups)
 - Minor bug fixes
 
-## 🌑 nexors 1.0.23
+## 🌑 Nexors 1.0.23
 
 - Add ability to disable nexorsDL natively
 - Fix Updater so it works if you have troubles with inline mode
 
-## 🌑 nexors 1.0.22
+## 🌑 Nexors 1.0.22
 
 Add nexorsDL module to use inline download buttons in verified channels
 
-## 🌑 nexors 1.0.21
+## 🌑 Nexors 1.0.21
 
 A lot of stuff: web fixes, bug fixes, automatic seamless userbot restart when adding new account in web, replace emojies, add inline list feature, fix types name conflict and I don't remember other fixes, read code
 
-## 🌑 nexors 1.0.20
+## 🌑 Nexors 1.0.20
 
 - Allow passing reply_markup field to InlineQuery's result
 - Refactor reply markup parser so it accepts more formats of inline markup
 
-## 🌑 nexors 1.0.19
+## 🌑 Nexors 1.0.19
 
 - Allow developers to pass InlineQuery result via return operator in inline handlers. Read the docs for more info
 - Move query_gallery to a separate module
 
-## 🌑 nexors 1.0.18
+## 🌑 Nexors 1.0.18
 
 - Add silent and archive params to utils.asset_channel.
 - Remake logging so it become native with `BotLogger`.
 - Inject `BotLogger` analog directly
 
-## 🌑 nexors 1.0.17
+## 🌑 Nexors 1.0.17
 
 - Add ability to set up inline commands' security map (only `owner`, `sudo`, `support` and `everyone`, because other permissions are inaccessible when processing inline query).
 - Add database serializeability check to avoid JSON-serialization problems if unserializable object is being stored in db.
 - Minor bugfixes
 
-## 🌑 nexors 1.0.16
+## 🌑 Nexors 1.0.16
 
 - Full support of Okteto cloud deployment inculding persistent data storage (additional volume is created)
 - Fix automatic waker for container
 
-## 🌑 nexors 1.0.15
+## 🌑 Nexors 1.0.15
 
 - Add more errors to query aka query.e500()
 
-## 🌑 nexors 1.0.14
+## 🌑 Nexors 1.0.14
 
 - Add gallery slideshow
 
-## 🌑 nexors 1.0.13
+## 🌑 Nexors 1.0.13
 
 - Include command prefix in inline info.
 - Fix --no-web.
 - Suggest to save modules to filesystem
 
-## 🌑 nexors 1.0.12
+## 🌑 Nexors 1.0.12
 
 - Optimize forms, galleries and custom_map storage by ommiting keys with default values and dynamically generate them.
 - Add feature to inherit command-caller permissions on form and gallery (crutchy).
 - Minor improvements and bug fixes
 
-## 🌑 nexors 1.0.11
+## 🌑 Nexors 1.0.11
 
 - Add inline.query_gallery to add ability to call inline gallery via inline query.
 - Add `e404` attribute to `InlineQuery`, which should be shown, that no results were found
 
-## 🌑 nexors 1.0.10
+## 🌑 Nexors 1.0.10
 
 - Add feature to send gifs in inline galleries (gif param).
 - Make argument `caption` of inline gallery not mandatory
 
-## 🌑 nexors 1.0.9
+## 🌑 Nexors 1.0.9
 
 - Full inline structure rework.
 - Split this madness into separate modules (`InlineUnit`s), which extend the main unit - `InlineManager`.
 - Compatibility layer is not main priority.
 
-## 🌑 nexors 1.0.8
+## 🌑 Nexors 1.0.8
 
 - Code refactoring
 - Minor bug fixes
 - Rewrite security
 
-## 🌑 nexors 1.0.7
+## 🌑 Nexors 1.0.7
 
 - Massive inline galleries update, memoization, back button, preloading and other features.
 - Fix some minor bugs, add `ascii_face` to utils
 
-## 🌑 nexors 1.0.6
+## 🌑 Nexors 1.0.6
 
 - Add welcome message, triggered when userbot is installed
 
-## 🌑 nexors 1.0.5
+## 🌑 Nexors 1.0.5
 
 - Add gallery memoization (ability to close gallery and scroll it back)
 
-## 🌑 nexors 1.0.4
+## 🌑 Nexors 1.0.4
 
 - Add Okteto pinger, which will wake the pod up, when it goes to sleep
 
-## 🌑 nexors 1.0.3
+## 🌑 Nexors 1.0.3
 
 - Fix a lot of stuff in web
 - Add new features to web
 - Merge root and initial_root
 - Remove trailing whitespaces
 
-## 🌑 nexors 1.0.2
+## 🌑 Nexors 1.0.2
 
 - Full restructure of core code
 - Refactor web
 - Create new active bg
 
-## 🌑 nexors 1.0.1
+## 🌑 Nexors 1.0.1
 
 - Drop legacy cloud support
 - Remove redundant code
