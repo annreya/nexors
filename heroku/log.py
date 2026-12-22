@@ -47,6 +47,7 @@ from ._internal import (
 )
 from .tl_cache import CustomTelegramClient
 from .types import BotInlineCall, Module, CoreOverwriteError
+from .utils.design import rich_button_row
 
 INTERNET_ERRORS = (
     TimeoutError,
@@ -572,24 +573,23 @@ class TelegramLogsHandler(logging.Handler):
                     ).get("disable_internet_warn", False):
                         continue
 
+                    inline = self._mods[client_id].inline
+                    token = utils.rand(24)
+                    inline._custom_map[token] = {
+                        "handler": self._show_full_trace,
+                        "args": (inline.bot, item[0]),
+                        "force_me": True,
+                    }
+                    html = (
+                        (item[0].message or "")
+                        + "\n"
+                        + rich_button_row([("Full traceback", token)])
+                    )
                     funcs.append(
                         functools.partial(
-                            self._mods[client_id].inline.bot.send_message,
+                            inline.bot.send_rich_message,
                             self._mods[client_id].logchat,
-                            item[0].message,
-                            reply_markup=self._mods[client_id].inline.generate_markup(
-                                [
-                                    {
-                                        "text": "🪐 Full traceback",
-                                        "callback": self._show_full_trace,
-                                        "args": (
-                                            self._mods[client_id].inline.bot,
-                                            item[0],
-                                        ),
-                                        "force_me": True,
-                                    },
-                                ],
-                            ),
+                            html=html,
                             message_thread_id=topic_id,
                         )
                     )

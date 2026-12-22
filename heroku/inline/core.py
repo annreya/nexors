@@ -336,11 +336,6 @@ class InlineManager(
             self.bot_id = bot_me.id
             with contextlib.suppress(Exception):
                 self._db.set("heroku.inline", "bot_username", self.bot_username)
-                self._db.set(
-                    "heroku.inline",
-                    "guest_supported",
-                    bool(getattr(bot_me, "bot_guestchat", False)),
-                )
         except (
             AccessTokenExpiredError,
             AccessTokenInvalidError,

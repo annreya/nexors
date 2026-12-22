@@ -17,25 +17,17 @@ import re
 import string
 import time
 
-from herokutl.tl.functions.messages import SetBotGuestChatResultRequest
-from herokutl.tl.types import (
-    InputBotInlineMessageRichMessage,
-    InputBotInlineResult,
-    InputRichMessageHTML,
-    Message,
-)
-from herokutl.utils import get_peer_id
-from .._internal import normalize_rich_html
+from herokutl.tl.types import Message
 
 from .. import loader, main, translations, utils
 from ..inline.types import BotInlineCall, BotInlineMessage, InlineCall
-logger = logging.getLogger(__name__)
-
 from ..utils.design import (
     decode_button_data,
     prepare_html_for_client,
     rich_button_row,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @loader.tds
@@ -185,24 +177,14 @@ class InlineStuff(loader.Module):
             show_owners=uid == self._client.tg_id,
             bot_username=self.inline.bot_username or "",
             bot_commands=self._bot_commands_enabled(),
-            guest_supported=self._bot_guest_supported(),
         )
 
     def _bot_commands_enabled(self) -> bool:
         return bool(self.get("bot_commands", False))
 
-    def _bot_guest_supported(self) -> bool:
-        if self._db.get("heroku.inline", "guest_supported", False):
-            return True
-        try:
-            return bool(getattr(self.inline._bot_client.heroku_me, "bot_guestchat", False))
-        except Exception:
-            return False
-
     def _bot_panel(self, uid: int, notice: str = "") -> str:
         en = self._bot_lang(uid) == "en"
         enabled = self._bot_commands_enabled()
-        guest = self._bot_guest_supported()
         username = self.inline.bot_username or ""
         if en:
             title = "Bot"
@@ -211,12 +193,12 @@ class InlineStuff(loader.Module):
                 if username
                 else "Bot is not connected"
             )
-            mode = "Commands are handled by the bot" if enabled else "Commands are handled by the userbot"
-            guest_text = (
-                "Guest mode: available"
-                if guest
-                else "Guest mode: off. Enable Guest Mode in @BotFather Mini App"
+            mode = (
+                "Commands in chats/channels with the bot are handled by the bot"
+                if enabled
+                else "Commands are handled by the userbot"
             )
+            hint = "In private chats commands are always handled by the userbot."
             toggle = "Disable bot commands" if enabled else "Enable bot commands"
             back = "Back"
         else:
@@ -227,18 +209,20 @@ class InlineStuff(loader.Module):
                 else "Бот не подключён"
             )
             mode = (
-                "Команды выполняет бот" if enabled else "Команды выполняет юзербот"
+                "В чатах и каналах, где есть бот, команды выполняет бот"
+                if enabled
+                else "Команды выполняет юзербот"
             )
-            guest_text = (
-                "Гостевой режим: доступен"
-                if guest
-                else "Гостевой режим: выключен — включите Guest Mode в Mini App @BotFather"
+            hint = "В личных чатах команды всегда выполняет юзербот."
+            toggle = (
+                "Выключить команды через бота"
+                if enabled
+                else "Включить команды через бота"
             )
-            toggle = "Выключить команды через бота" if enabled else "Включить команды через бота"
             back = "Назад"
         parts = [
             f"<h1>{title}</h1>",
-            f"<blockquote>{status}<br>{mode}<br>{guest_text}</blockquote>",
+            f"<blockquote>{status}<br>{mode}<br>{hint}</blockquote>",
         ]
         if notice:
             parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
@@ -303,50 +287,6 @@ class InlineStuff(loader.Module):
         if html and not capture.rich_message:
             html = f"<blockquote>{html}</blockquote>"
         return html
-
-    @loader.need_update("guest_message")
-    async def guest_command_handler(self, update):
-        if not self._bot_commands_enabled():
-            return
-        u = getattr(update, "original_update", None) or getattr(update, "update", None) or update
-        query_id = getattr(u, "query_id", None)
-        msg = getattr(u, "message", None)
-        if query_id is None or msg is None:
-            return
-        try:
-            from_id = getattr(msg, "from_id", None)
-            sender_id = get_peer_id(from_id) if from_id is not None else get_peer_id(msg.peer_id)
-            chat_id = get_peer_id(msg.peer_id)
-        except Exception:
-            logger.debug("Cannot resolve guest query peer", exc_info=True)
-            return
-        if not self._bot_allowed(sender_id):
-            return
-        text = getattr(msg, "message", "") or ""
-        try:
-            html = await self._execute_bot_command(text, sender_id, chat_id)
-        except Exception:
-            logger.exception("Guest command failed")
-            return
-        if not html:
-            html = (
-                "<blockquote>Команда не найдена или недоступна. "
-                "Напишите <code>/start</code> боту для списка возможностей.</blockquote>"
-            )
-        result = InputBotInlineResult(
-            id=utils.rand(20),
-            type="article",
-            title="nexors",
-            send_message=InputBotInlineMessageRichMessage(
-                rich_message=InputRichMessageHTML(html=normalize_rich_html(html))
-            ),
-        )
-        try:
-            await self.inline._bot_client(
-                SetBotGuestChatResultRequest(query_id=query_id, result=result)
-            )
-        except Exception:
-            logger.exception("Unable to answer guest query")
 
     def _onboarding_welcome(self, uid: int) -> str:
         if self._bot_lang(uid) == "en":
@@ -944,17 +884,6 @@ class InlineStuff(loader.Module):
                 )
                 await self.inline.bot.send_rich_message(message.chat_id, html=html)
             return
-
-        if (
-            self._bot_commands_enabled()
-            and not text.startswith("/")
-            and text
-        ):
-            html = await self._execute_bot_command(text, uid, message.chat_id)
-            if html:
-                with contextlib.suppress(Exception):
-                    await self.inline.bot.send_rich_message(message.chat_id, html=html)
-                return
 
         pending = self._pending.get(uid)
         if pending:

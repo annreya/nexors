@@ -341,6 +341,25 @@ class CommandDispatcher:
 
         return state == hash(message.message)
 
+    async def _bot_in_chat(self, inline, chat_id: int) -> bool:
+        cache = getattr(self, "_bot_chat_cache", None)
+        if cache is None:
+            cache = {}
+            self._bot_chat_cache = cache
+        now = time.time()
+        cached = cache.get(chat_id)
+        if cached and now - cached[1] < 60:
+            return cached[0]
+        present = False
+        bot_id = getattr(inline, "bot_id", None)
+        if bot_id:
+            try:
+                present = await self._client.get_participant(chat_id, bot_id) is not None
+            except Exception:
+                present = False
+        cache[chat_id] = (present, now)
+        return present
+
     async def _handle_command(
         self,
         event: events.NewMessage | events.MessageDeleted,
@@ -371,32 +390,6 @@ class CommandDispatcher:
                 )
             except Exception:
                 bot_commands = False
-
-        if bot_commands and getattr(inline, "bot_username", None):
-            raw_text = event.message.message or ""
-            mention = "@" + inline.bot_username.lower()
-            if mention in raw_text.lower():
-                guest_ok = bool(
-                    getattr(
-                        getattr(getattr(inline, "_bot_client", None), "heroku_me", None),
-                        "bot_guestchat",
-                        False,
-                    )
-                )
-                if guest_ok:
-                    return False
-                cleaned = re.sub(
-                    rf"@{re.escape(inline.bot_username)}\b",
-                    "",
-                    raw_text,
-                    flags=re.IGNORECASE,
-                ).strip()
-                if cleaned and cleaned != raw_text:
-                    event.message.message = cleaned
-                    message.message = cleaned
-                    with contextlib.suppress(Exception):
-                        message.text = cleaned
-                        message.raw_text = cleaned
 
         prefix, _switch_layout = utils.match_prefix(
             event.message.message, prefixes, _LAYOUT_TRANSLATION
@@ -466,9 +459,10 @@ class CommandDispatcher:
         if (
             bot_commands
             and getattr(inline, "init_complete", False)
-            and getattr(message, "is_private", False)
-            and utils.get_chat_id(message) == getattr(inline, "bot_id", None)
+            and getattr(inline, "bot_id", None)
+            and not getattr(message, "is_private", True)
             and self._modules.dispatch(command.split("@", 1)[0])[1]
+            and await self._bot_in_chat(inline, utils.get_chat_id(message))
         ):
             return False
 

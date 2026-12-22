@@ -544,10 +544,21 @@ async def answer(
                 )
             text, entities = herokutl.extensions.html.parse(rich_message)
             if edit:
-                return await message.edit(
-                    text,
-                    parse_mode=lambda t: (t, entities),
-                )
+                try:
+                    return await message.edit(
+                        text,
+                        parse_mode=lambda t: (t, entities),
+                    )
+                except Exception:
+                    with contextlib.suppress(Exception):
+                        await message.delete()
+                    return await message.respond(
+                        text,
+                        parse_mode=lambda t: (t, entities),
+                        reply_to=kwargs.get("reply_to", None)
+                        or getattr(message, "reply_to_msg_id", None)
+                        or get_topic(message),
+                    )
             return await message.respond(
                 text,
                 parse_mode=lambda t: (t, entities),
@@ -640,11 +651,20 @@ async def answer(
                 return result
 
         if edit:
-            result = await message.edit(
-                text,
-                parse_mode=lambda t: (t, entities),
-                **kwargs,
-            )
+            try:
+                result = await message.edit(
+                    text,
+                    parse_mode=lambda t: (t, entities),
+                    **kwargs,
+                )
+            except Exception:
+                with contextlib.suppress(Exception):
+                    await message.delete()
+                result = await message.respond(
+                    text,
+                    parse_mode=lambda t: (t, entities),
+                    **kwargs,
+                )
         else:
             file = kwargs.pop("file", None)
             invert_media = kwargs.pop("invert_media", False)
@@ -890,13 +910,11 @@ def bot_settings_root(
     *,
     bot_username: str = "",
     bot_commands: bool = False,
-    guest_supported: bool = False,
 ) -> str:
     t = bot_ui(lang)
     bot_line = (
         f"<blockquote>{t['bot_line'].format(username=escape_html(bot_username))}<br>"
-        f"{t['bot_mode_on'] if bot_commands else t['bot_mode_off']}"
-        f" · guest: {'on' if guest_supported else 'off'}</blockquote>"
+        f"{t['bot_mode_on'] if bot_commands else t['bot_mode_off']}</blockquote>"
         if bot_username
         else f"<blockquote>{t['bot_line_off']}</blockquote>"
     )

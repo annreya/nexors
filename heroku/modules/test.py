@@ -83,6 +83,7 @@ class TestMod(loader.Module):
             ),
             loader.ConfigValue(
                 "custom_message",
+                "<blockquote><b>𝙿𝚒𝚗𝚐:</b> <code>{ping}</code> мс</blockquote><blockquote><b>𝚄𝚙𝚝𝚒𝚖𝚎:</b> <code>{uptime}</code></blockquote>",
                 "<blockquote><b>𝙿𝚒𝚗𝚐:</b> <code>{ping}</code> мс\n<b>𝚄𝚙𝚝𝚒𝚖𝚎:</b> <code>{uptime}</code></blockquote>",
                 lambda: (
                     self.strings["configping"]
