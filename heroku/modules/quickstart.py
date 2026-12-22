@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -146,7 +146,7 @@ class Quickstart(loader.Module):
             [
                 {
                     "text": self.strings.get("language", lang),
-                    "data": f"heroku/lang/{lang}",
+                    "data": f"nexors/lang/{lang}",
                 }
                 for lang in translations.SUPPORTED_LANGUAGES
             ],
@@ -168,7 +168,7 @@ class Quickstart(loader.Module):
 
     @loader.callback_handler()
     async def lang(self, call: BotInlineCall):
-        if not call.data.startswith("heroku/lang/"):
+        if not call.data.startswith("nexors/lang/"):
             return
 
         lang = call.data.split("/")[2]

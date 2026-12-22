@@ -5,8 +5,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -521,7 +521,7 @@ class Heroku:
         self.omit_log = False
         self.arguments = parse_arguments()
         if self.arguments.no_git:
-            os.environ["HEROKU_NO_GIT"] = "1"
+            os.environ["NEXORS_NO_GIT"] = "1"
         if self.arguments.data_root:
             BASE_DIR = self.arguments.data_root
             BASE_PATH = Path(BASE_DIR)
@@ -1063,7 +1063,7 @@ class Heroku:
     async def _badge(self, client: CustomTelegramClient):
         """Call the badge in shell"""
         try:
-            if os.environ.get("HEROKU_NO_GIT") == "1":
+            if os.environ.get("NEXORS_NO_GIT") == "1":
                 build = "unknown"
                 upd = "Git disabled"
             else:

@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -41,7 +41,7 @@ from .._internal import restart
 from ..inline.types import BotInlineCall, InlineCall
 
 logger = logging.getLogger(__name__)
-NO_GIT = os.environ.get("HEROKU_NO_GIT") == "1"
+NO_GIT = os.environ.get("NEXORS_NO_GIT") == "1"
 
 os.environ["GIT_TERMINAL_PROMPT"] = "0"
 os.environ["GIT_ASKPASS"] = "echo"
@@ -337,13 +337,13 @@ class UpdaterMod(loader.Module):
         raw = call.data
         if isinstance(raw, (bytes, bytearray)):
             raw = raw.decode("utf-8", errors="ignore")
-        if raw not in {"heroku/update", "heroku/ignore_upd"}:
+        if raw not in {"nexors/update", "nexors/ignore_upd"}:
             return
         if NO_GIT:
             await call.answer(utils.remove_html(self.strings["no_git"]), show_alert=True)
             return
 
-        if call.data == "heroku/ignore_upd":
+        if call.data == "nexors/ignore_upd":
             self.set("ignore_permanent", self.get_latest())
             await self.inline.bot(call.answer(self.strings["latest_disabled"]))
             return
@@ -682,12 +682,12 @@ class UpdaterMod(loader.Module):
             [
                 {
                     "text": self.strings["update"],
-                    "data": "heroku/update",
+                    "data": "nexors/update",
                     "style": "primary",
                 },
                 {
                     "text": self.strings["ignore"],
-                    "data": "heroku/ignore_upd",
+                    "data": "nexors/ignore_upd",
                     "style": "danger",
                 },
             ]

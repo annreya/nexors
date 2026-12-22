@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -27,7 +27,7 @@ from herokutl.tl.types import InputGeoPoint, Message
 
 from .. import main, utils
 from .._internal import tag_client_id
-from ..types import HerokuReplyMarkup
+from ..types import NexorsReplyMarkup
 from ..utils.design import prepare_html_for_client, prepare_markup_for_client, is_premium_client
 from .types import InlineMessage, InlineUnit
 
@@ -62,7 +62,7 @@ class Form(InlineUnit):
         self: "InlineManager",
         text: str,
         message: Message | int,
-        reply_markup: HerokuReplyMarkup | None = None,
+        reply_markup: NexorsReplyMarkup | None = None,
         *,
         force_me: bool = False,
         always_allow: list[int] | None = None,

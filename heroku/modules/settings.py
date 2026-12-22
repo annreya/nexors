@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -948,30 +948,6 @@ class CoreMod(loader.Module):
             ),
         )
 
-    def _bot_module_lookup(self, query: str):
-        query = (query or "").strip()
-        if not query:
-            return None
-        module = self.allmodules.lookup(query)
-        if module and isinstance(module, loader.Module):
-            return module
-        lowered = query.lower()
-        for mod in self.allmodules.modules:
-            cls = mod.__class__.__name__
-            names = {cls.lower()}
-            if cls.lower().endswith("mod"):
-                names.add(cls[:-3].lower())
-            try:
-                names.add(str(mod.strings("name")).lower())
-            except Exception:
-                try:
-                    names.add(str(mod.strings["name"]).lower())
-                except Exception:
-                    pass
-            if lowered in names:
-                return mod
-        return None
-
     @loader.command(
         ru_doc="<модуль> - Переключает вывод команд модуля через бота",
         en_doc="<module> - Toggle bot output for a module",
@@ -984,20 +960,11 @@ class CoreMod(loader.Module):
             await utils.answer(message, "Модуль InlineStuff не найден.")
             return
         if not args:
-            modules = stuff._bot_modules() if hasattr(stuff, "_bot_modules") else []
+            modules = stuff._bot_modules()
             if modules:
-                names = []
-                for class_name in modules:
-                    mod = self.allmodules.lookup(class_name)
-                    if mod:
-                        try:
-                            names.append(str(mod.strings("name")))
-                        except Exception:
-                            names.append(class_name)
-                    else:
-                        names.append(class_name)
                 listing = ", ".join(
-                    f"<code>{utils.escape_html(name)}</code>" for name in names
+                    f"<code>{utils.escape_html(stuff._bot_module_title(name))}</code>"
+                    for name in modules
                 )
                 text = "Режим через бота включён для модулей: " + listing + ".\n"
             else:
@@ -1008,7 +975,7 @@ class CoreMod(loader.Module):
             )
             await utils.answer(message, text)
             return
-        module = self._bot_module_lookup(args)
+        module = stuff._lookup_bot_module(args)
         if module is None:
             await utils.answer(
                 message,
@@ -1016,13 +983,7 @@ class CoreMod(loader.Module):
             )
             return
         enabled = stuff._toggle_bot_module(module)
-        try:
-            name = str(module.strings("name"))
-        except Exception:
-            try:
-                name = str(module.strings["name"])
-            except Exception:
-                name = module.__class__.__name__
+        name = stuff._bot_module_title(module.__class__.__name__)
         await utils.answer(
             message,
             f"Режим через бота для модуля <b>{utils.escape_html(name)}</b> "

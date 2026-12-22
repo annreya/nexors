@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -28,7 +28,7 @@ from herokutl.tl.types import Message
 from meval import meval
 
 from .. import loader, main, utils
-from ..log import HerokuException
+from ..log import NexorsException
 from .._internal import redact
 
 logger = logging.getLogger(__name__)
@@ -126,7 +126,7 @@ class Evaluator(loader.Module):
             print_output = output_print.getvalue()
 
         except Exception:
-            item = HerokuException.from_exc_info(*sys.exc_info())
+            item = NexorsException.from_exc_info(*sys.exc_info())
             print_output = output_print.getvalue()
 
             await utils.answer(

@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -109,7 +109,7 @@ class HerokuBackupMod(loader.Module):
                 caption = self.strings["backupall_info"].format(prefix=prefix)
             reply_markup = (
                 self.inline.generate_markup(
-                    [[{"text": self.strings["btn_restore"], "data": f"heroku/backupall/restore/confirm"}]]
+                    [[{"text": self.strings["btn_restore"], "data": f"nexors/backupall/restore/confirm"}]]
                 )
                 if kind == "all"
                 else None
@@ -415,27 +415,27 @@ class HerokuBackupMod(loader.Module):
             return
 
         call_data = data
-        if not call_data.startswith("heroku/backupall/restore"):
+        if not call_data.startswith("nexors/backupall/restore"):
             return
 
-        if call_data == "heroku/backupall/restore/confirm":
+        if call_data == "nexors/backupall/restore/confirm":
             await utils.answer(
                 call,
                 self.strings["restore_confirm"],
                 reply_markup=[
                     {
                         "text": self.strings["btn_restore_yes"],
-                        "data": "heroku/backupall/restore",
+                        "data": "nexors/backupall/restore",
                     },
                     {
                         "text": self.strings["btn_cancel"],
-                        "data": "heroku/backupall/restore/cancel",
+                        "data": "nexors/backupall/restore/cancel",
                     },
                 ],
             )
             return
 
-        if call_data == "heroku/backupall/restore/cancel":
+        if call_data == "nexors/backupall/restore/cancel":
             await utils.answer(
                 call,
                 self.strings["backupall_info"].format(
@@ -443,7 +443,7 @@ class HerokuBackupMod(loader.Module):
                 ),
                 reply_markup={
                     "text": self.strings["btn_restore"],
-                    "data": "heroku/backupall/restore/confirm",
+                    "data": "nexors/backupall/restore/confirm",
                 },
             )
             return

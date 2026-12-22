@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -29,7 +29,7 @@ from herokutl.tl.types import Message
 
 from .. import main, utils
 from .._internal import tag_client_id
-from ..types import HerokuReplyMarkup
+from ..types import NexorsReplyMarkup
 from ..utils.design import (
     is_premium_client,
     prepare_html_for_client,
@@ -64,7 +64,7 @@ class Gallery(InlineUnit):
         next_handler: Callable | list[str],
         caption: list[str] | str | Callable = "",
         *,
-        custom_buttons: HerokuReplyMarkup | None = None,
+        custom_buttons: NexorsReplyMarkup | None = None,
         force_me: bool = False,
         always_allow: list[int] | None = None,
         manual_security: bool = False,

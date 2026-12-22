@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -106,6 +106,35 @@ class Help(loader.Module):
         except Exception:
             return getattr(module, "name", None) or module.__class__.__name__
 
+    def _hidden_modules(self) -> list[str]:
+        hidden = self.get("hide", [])
+        if not isinstance(hidden, list):
+            return []
+        return [str(name).strip() for name in hidden if str(name).strip()]
+
+    def _module_hidden_names(self, module) -> set[str]:
+        names = {module.__class__.__name__}
+        display_name = self._display_name(module)
+        if display_name:
+            names.add(display_name)
+        return names
+
+    def _is_hidden(self, module) -> bool:
+        return bool(set(self._hidden_modules()) & self._module_hidden_names(module))
+
+    def _set_hidden(self, module, hidden: bool) -> bool:
+        names = self._module_hidden_names(module)
+        hidden_modules = [
+            name for name in self._hidden_modules() if name not in names
+        ]
+        if hidden:
+            hidden_modules.append(module.__class__.__name__)
+        self.set("hide", hidden_modules)
+        return hidden
+
+    def _toggle_hidden(self, module) -> bool:
+        return self._set_hidden(module, not self._is_hidden(module))
+
     @staticmethod
     def _command_list(module) -> list[str]:
         names = []
@@ -148,7 +177,6 @@ class Help(loader.Module):
         return "\n".join(lines)
 
     async def _build_help_html(self, message, force: bool, only_core: bool, only_loaded: bool, filter_: str, bot_back: bool = False) -> tuple[str, dict[str, int]]:
-        hidden = self.get("hide", [])
         visible = []
         no_commands = []
         hidden_count = 0
@@ -158,7 +186,7 @@ class Help(loader.Module):
                 continue
 
             class_name = mod.__class__.__name__
-            if class_name in hidden:
+            if self._is_hidden(mod):
                 hidden_count += 1
                 if not force:
                     continue
@@ -357,10 +385,9 @@ class Help(loader.Module):
             if class_name in disabled
             else self._text("ui_disable", "Выключить")
         )
-        hidden_modules = self.get("hide", [])
         hide_label = (
             self._text("ui_show", "Показать")
-            if class_name in hidden_modules
+            if self._is_hidden(module)
             else self._text("ui_hide", "Скрыть")
         )
         parts.append(
@@ -533,20 +560,17 @@ class Help(loader.Module):
             )
             return
 
-        currently_hidden = self.get("hide", [])
         hidden, shown = [], []
-        not_found = [module for module in modules if not self.lookup(module)]
-        for module in filter(lambda module: self.lookup(module), modules):
-            module = self.lookup(module)
-            module = module.__class__.__name__
-            if module in currently_hidden:
-                currently_hidden.remove(module)
-                shown.append(module)
+        not_found = [name for name in modules if not self.lookup(name)]
+        for name in modules:
+            module = self.lookup(name)
+            if module is None:
+                continue
+            class_name = module.__class__.__name__
+            if self._toggle_hidden(module):
+                hidden.append(class_name)
             else:
-                currently_hidden.append(module)
-                hidden.append(module)
-
-        self.set("hide", currently_hidden)
+                shown.append(class_name)
 
         await utils.answer(
             message,
@@ -764,15 +788,7 @@ class Help(loader.Module):
             return
 
         if action == "hide":
-            hidden_modules = self.get("hide", [])
-            class_name = module.__class__.__name__
-            if class_name in hidden_modules:
-                hidden_modules = [name for name in hidden_modules if name != class_name]
-                hidden = False
-            else:
-                hidden_modules = [*hidden_modules, class_name]
-                hidden = True
-            self.set("hide", hidden_modules)
+            hidden = self._toggle_hidden(module)
             with contextlib.suppress(Exception):
                 await call.answer(
                     self._text("toast_hidden", "Модуль скрыт")

@@ -5,8 +5,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -428,7 +428,7 @@ class InlineManager(
             pass
 
         try:
-            m = await self._client.send_message(self.bot_username, "/start heroku init")
+            m = await self._client.send_message(self.bot_username, "/start nexors init")
         except (InputUserDeactivatedError, ValueError):
             logger.warning(
                 "Inline bot @%s is deactivated (frozen) or not found, "
@@ -447,7 +447,7 @@ class InlineManager(
             await self._client(UnblockRequest(id=self.bot_username))
             try:
                 m = await self._client.send_message(
-                    self.bot_username, "/start heroku init"
+                    self.bot_username, "/start nexors init"
                 )
             except Exception:
                 logger.critical("Can't unblock users bot", exc_info=True)

@@ -2,9 +2,9 @@
 set -euo pipefail
 
 APP_NAME="nexors"
-MODULE_NAME="heroku"
-REPO_URL="${HEROKU_REPO_URL:-https://github.com/annreya/nexors.git}"
-VENV_DIR="${HEROKU_VENV_DIR:-.venv}"
+MODULE_NAME="nexors"
+REPO_URL="${NEXORS_REPO_URL:-https://github.com/annreya/nexors.git}"
+VENV_DIR="${NEXORS_VENV_DIR:-.venv}"
 LOG_FILE="$PWD/nexors-install.log"
 
 if [ "${SUDO_USER:-}" != "" ] && command -v sudo >/dev/null 2>&1; then
@@ -45,7 +45,7 @@ find_installed() {
 }
 
 is_minimal() {
-	case "${HEROKU_MINIMAL:-auto}" in
+	case "${NEXORS_MINIMAL:-auto}" in
 		1) return 0 ;;
 		0) return 1 ;;
 	esac
@@ -170,7 +170,7 @@ git_as_user() {
 }
 
 switch_branch() {
-	local branch="${HEROKU_BRANCH:-}" current output
+	local branch="${NEXORS_BRANCH:-}" current output
 
 	if [ -z "$branch" ]; then
 		return 0
@@ -212,8 +212,8 @@ prepare_repo() {
 	fi
 
 	local branch=()
-	if [ -n "${HEROKU_BRANCH:-}" ]; then
-		branch=(--branch "$HEROKU_BRANCH")
+	if [ -n "${NEXORS_BRANCH:-}" ]; then
+		branch=(--branch "$NEXORS_BRANCH")
 	fi
 
 	info "Cloning repo..."
@@ -258,7 +258,7 @@ main() {
 		cd "$root"
 	fi
 
-	if [ "${HEROKU_FORCE_INSTALL:-0}" != "1" ] && existing="$(find_installed)"; then
+	if [ "${NEXORS_FORCE_INSTALL:-0}" != "1" ] && existing="$(find_installed)"; then
 		cd "$existing"
 		info "nexors is already installed, starting..."
 		switch_branch

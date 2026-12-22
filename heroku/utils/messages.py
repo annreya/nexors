@@ -1,6 +1,6 @@
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -36,7 +36,7 @@ from .design import (
 )
 
 from ..inline.types import BotInlineCall, BotInlineMessage, InlineCall, InlineMessage
-from ..types import HerokuReplyMarkup, ListLike
+from ..types import NexorsReplyMarkup, ListLike
 
 emoji_pattern = re.compile(
     "["
@@ -386,7 +386,7 @@ async def answer(
     message: Message | InlineCall | InlineMessage,
     response: str = "",
     *,
-    reply_markup: HerokuReplyMarkup | None = None,
+    reply_markup: NexorsReplyMarkup | None = None,
     rich_message: str | None = None,
     rich: bool = False,
     **kwargs,

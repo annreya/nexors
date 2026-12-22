@@ -12,14 +12,14 @@ from .customtl import ConnectionTcpFull, MTProtoState
 
 
 def patch(client: CustomTelegramClient, session: SQLiteSession):
-    if os.environ.get("HEROKU_ALLOW_INSECURE_PROXY") != "1":
+    if os.environ.get("NEXORS_ALLOW_INSECURE_PROXY") != "1":
         raise RuntimeError(
             "Unencrypted session proxy is disabled. Use a normal Telegram session "
-            "or explicitly set HEROKU_ALLOW_INSECURE_PROXY=1 for a trusted local proxy."
+            "or explicitly set NEXORS_ALLOW_INSECURE_PROXY=1 for a trusted local proxy."
         )
     session_id = re.findall(r"\d+", session.filename)[-1]
     socket_path = (
-        Path(__file__).parent.parent.parent / f"heroku-{session_id}-proxy.sock"
+        Path(__file__).parent.parent.parent / f"nexors-{session_id}-proxy.sock"
     )
     metadata = socket_path.lstat()
     if (

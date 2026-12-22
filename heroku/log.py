@@ -5,8 +5,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -119,7 +119,7 @@ def override_text(exception: Exception) -> str | None:
             return None
 
 
-class HerokuException:
+class NexorsException:
     def __init__(
         self,
         message: str,
@@ -139,7 +139,7 @@ class HerokuException:
         tb: traceback.TracebackException,
         stack: list[inspect.FrameInfo] | None = None,
         comment: typing.Any | None = None,
-    ) -> "HerokuException":
+    ) -> "NexorsException":
         def to_hashable(dictionary: dict) -> dict:
             dictionary = dictionary.copy()
             for key, value in dictionary.items():
@@ -493,7 +493,7 @@ class TelegramLogsHandler(logging.Handler):
         self,
         call: BotInlineCall,
         bot,
-        item: HerokuException,
+        item: NexorsException,
     ):
         chunks = (
             item.message
@@ -562,7 +562,7 @@ class TelegramLogsHandler(logging.Handler):
 
                 funcs = []
                 for item in self.tg_buff:
-                    if not isinstance(item[0], HerokuException):
+                    if not isinstance(item[0], NexorsException):
                         continue
                     if not self._receives(client_id, item):
                         continue
@@ -705,7 +705,7 @@ class TelegramLogsHandler(logging.Handler):
                 except Exception:
                     comment = f"{record.msg} {record.args}"
 
-                exc = HerokuException.from_exc_info(
+                exc = NexorsException.from_exc_info(
                     *record.exc_info,
                     stack=record.__dict__.get("stack", None),
                     comment=comment,
@@ -751,7 +751,7 @@ class TelegramLogsHandler(logging.Handler):
 
 
 async def check_branch(me_id: int, allowed_ids: list, self):
-    if os.environ.get("HEROKU_NO_GIT") == "1":
+    if os.environ.get("NEXORS_NO_GIT") == "1":
         return
     repo_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 

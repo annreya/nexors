@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -29,7 +29,7 @@ from herokutl.errors.rpcerrorlist import (
 )
 
 from .. import utils
-from ..types import HerokuReplyMarkup
+from ..types import NexorsReplyMarkup
 from .tl import make_button
 from .types import InlineCall, InlineUnit
 
@@ -77,7 +77,7 @@ class Utils(InlineUnit):
 
     def _generate_markup(
         self: "InlineManager",
-        markup_obj: HerokuReplyMarkup | str | None,
+        markup_obj: NexorsReplyMarkup | str | None,
     ) -> list[list[typing.Any]] | None:
         """Generate markup for form or list of `dict`s"""
         if not markup_obj:
@@ -291,7 +291,7 @@ class Utils(InlineUnit):
         return None
 
     def _normalize_markup(
-        self: "InlineManager", reply_markup: HerokuReplyMarkup
+        self: "InlineManager", reply_markup: NexorsReplyMarkup
     ) -> list[list[dict[str, typing.Any]]]:
         if isinstance(reply_markup, dict):
             return [[reply_markup]]
@@ -309,7 +309,7 @@ class Utils(InlineUnit):
     async def _edit_unit(
         self: "InlineManager",
         text: str | None = None,
-        reply_markup: HerokuReplyMarkup | None = None,
+        reply_markup: NexorsReplyMarkup | None = None,
         *,
         photo: str | None = None,
         file: str | None = None,
@@ -741,7 +741,7 @@ class Utils(InlineUnit):
 
     def _validate_markup(
         self: "InlineManager",
-        buttons: HerokuReplyMarkup | None,
+        buttons: NexorsReplyMarkup | None,
     ) -> list[list[dict[str, typing.Any]]]:
         if buttons is None:
             buttons = []

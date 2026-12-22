@@ -5,8 +5,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -14,7 +14,7 @@ __version__ = (2, 3, 0)
 
 import os
 
-NO_GIT = os.environ.get("HEROKU_NO_GIT") == "1"
+NO_GIT = os.environ.get("NEXORS_NO_GIT") == "1"
 if not NO_GIT:
     import git
 else:

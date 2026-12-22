@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -45,7 +45,7 @@ from .inline.types import (
     BotInlineCall,
     BotInlineMessage,
     BotMessage,
-    HerokuReplyMarkup,
+    NexorsReplyMarkup,
     InlineCall,
     InlineMessage,
     InlineQuery,
@@ -58,7 +58,7 @@ if typing.TYPE_CHECKING:
 
 __all__ = [
     "JSONSerializable",
-    "HerokuReplyMarkup",
+    "NexorsReplyMarkup",
     "ListLike",
     "Command",
     "StringLoader",
@@ -516,7 +516,7 @@ class Module:
             if version.__version__ < ver:
                 _raise(
                     RuntimeError(
-                        f"Library requires Heroku version {'{}.{}.{}'.format(*ver)}+"
+                        f"Library requires nexors version {'{}.{}.{}'.format(*ver)}+"
                     )
                 )
 
@@ -844,7 +844,6 @@ class ModuleConfig(dict):
         if callable(ret):
             try:
                 # Compatibility tweak
-                # does nothing in Heroku
                 ret = ret(message)
             except Exception:
                 ret = ret()

@@ -1,6 +1,6 @@
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_no_git() -> bool:
-    return os.environ.get("HEROKU_NO_GIT") == "1"
+    return os.environ.get("NEXORS_NO_GIT") == "1"
 
 
 # GeekTG Compatibility

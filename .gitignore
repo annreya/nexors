@@ -166,8 +166,8 @@ config.json
 *.mp3
 *.avi
 
-# Heroku-specific rules
-.heroku/
+# Legacy platform rules
+.nexors/
 .apt/
 .profile.d/
 vendor/
@@ -176,7 +176,7 @@ Pipfile.lock
 heroku.log.*
 unknown_errors.txt
 .modules_cache/
-.heroku-update-backups/
+.nexors-update-backups/
 .env.*
 *.session*
 *.pem

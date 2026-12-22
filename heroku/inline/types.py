@@ -7,7 +7,7 @@ from herokutl.tl import types
 from .._internal import normalize_rich_html
 from ..utils.design import prepare_html_for_client, prepare_markup_for_client
 
-HerokuReplyMarkup = typing.Union[list[list[dict]], list[dict], dict]
+NexorsReplyMarkup = typing.Union[list[list[dict]], list[dict], dict]
 
 logger = logging.getLogger(__name__)
 

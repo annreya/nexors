@@ -5,8 +5,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from ._internal import restart
 
 if "--no-git" in sys.argv:
-    os.environ["HEROKU_NO_GIT"] = "1"
+    os.environ["NEXORS_NO_GIT"] = "1"
 
 
 def get_data_root():
@@ -196,10 +196,10 @@ else:
         deps()
         restart()
 
-    if "HEROKU_DO_NOT_RESTART" in os.environ:
-        del os.environ["HEROKU_DO_NOT_RESTART"]
-    if "HEROKU_DO_NOT_RESTART2" in os.environ:
-        del os.environ["HEROKU_DO_NOT_RESTART2"]
+    if "NEXORS_DO_NOT_RESTART" in os.environ:
+        del os.environ["NEXORS_DO_NOT_RESTART"]
+    if "NEXORS_DO_NOT_RESTART2" in os.environ:
+        del os.environ["NEXORS_DO_NOT_RESTART2"]
 
     prev_hash = None
     if os.path.exists(".requirements_hash"):

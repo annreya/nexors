@@ -61,15 +61,15 @@ jobs:
         shell: bash
         run: |
           cd "$(mktemp -d)"
-          HEROKU_MINIMAL=1 HEROKU_REPO_URL="$GITHUB_WORKSPACE" bash -s -- --help < "$GITHUB_WORKSPACE/install.sh"
+          NEXORS_MINIMAL=1 NEXORS_REPO_URL="$GITHUB_WORKSPACE" bash -s -- --help < "$GITHUB_WORKSPACE/install.sh"
           ! command -v ffmpeg
 
       - name: Install via pipe and run again
         shell: bash
         run: |
           cd "$(mktemp -d)"
-          HEROKU_REPO_URL="$GITHUB_WORKSPACE" bash -s -- --help < "$GITHUB_WORKSPACE/install.sh"
-          HEROKU_REPO_URL="$GITHUB_WORKSPACE" bash -s -- --help < "$GITHUB_WORKSPACE/install.sh" | tee rerun.log
+          NEXORS_REPO_URL="$GITHUB_WORKSPACE" bash -s -- --help < "$GITHUB_WORKSPACE/install.sh"
+          NEXORS_REPO_URL="$GITHUB_WORKSPACE" bash -s -- --help < "$GITHUB_WORKSPACE/install.sh" | tee rerun.log
           grep -q "already installed" rerun.log
 
   macos:
@@ -81,4 +81,4 @@ jobs:
       - name: Install via pipe
         run: |
           cd "$(mktemp -d)"
-          HEROKU_REPO_URL="$GITHUB_WORKSPACE" /bin/bash -s -- --help < "$GITHUB_WORKSPACE/install.sh"
+          NEXORS_REPO_URL="$GITHUB_WORKSPACE" /bin/bash -s -- --help < "$GITHUB_WORKSPACE/install.sh"

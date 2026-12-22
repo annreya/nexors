@@ -34,9 +34,9 @@ RUN git clone https://github.com/annreya/nexors /data/nexors
 
 WORKDIR /data/nexors
 
-ARG HEROKU_REF=master
-RUN git fetch origin "${HEROKU_REF}" && git checkout "${HEROKU_REF}" && git pull origin "${HEROKU_REF}"
+ARG NEXORS_REF=master
+RUN git fetch origin "${NEXORS_REF}" && git checkout "${NEXORS_REF}" && git pull origin "${NEXORS_REF}"
 
 RUN pip install --no-cache-dir --no-warn-script-location --disable-pip-version-check --upgrade -r requirements.txt
 
-CMD ["python", "-m", "heroku", "--root"]
+CMD ["python", "-m", "nexors", "--root"]

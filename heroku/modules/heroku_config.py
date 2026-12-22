@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -22,7 +22,7 @@ from herokutl.extensions import html
 
 from .. import loader, translations, utils
 from ..inline.types import BotInlineCall, InlineCall
-from ..types import HerokuReplyMarkup
+from ..types import NexorsReplyMarkup
 from ..utils.design import decode_button_data, rich_button, rich_button_row
 
 logger = logging.getLogger(__name__)
@@ -42,13 +42,13 @@ class _InlineFormDraft:
 
     def __init__(self):
         self.text: str | None = None
-        self.reply_markup: HerokuReplyMarkup | None = None
+        self.reply_markup: NexorsReplyMarkup | None = None
         self.kwargs: dict[str, typing.Any] = {}
 
     async def edit(
         self,
         text: str | None = None,
-        reply_markup: HerokuReplyMarkup | None = None,
+        reply_markup: NexorsReplyMarkup | None = None,
         *args: typing.Any,
         **kwargs: typing.Any,
     ) -> None:
@@ -2051,7 +2051,7 @@ class HerokuConfigMod(loader.Module):
             **form_kwargs,
         )
 
-    def _folder_view(self, folder: str) -> tuple[str, HerokuReplyMarkup]:
+    def _folder_view(self, folder: str) -> tuple[str, NexorsReplyMarkup]:
         all_folders = self._get_all_folders()
         folder_options = all_folders.get(folder, {})
 
@@ -2116,7 +2116,7 @@ class HerokuConfigMod(loader.Module):
 
     def _global_config_view(
         self, obj_type: bool | str, page: int = 0
-    ) -> tuple[str, HerokuReplyMarkup]:
+    ) -> tuple[str, NexorsReplyMarkup]:
         if isinstance(obj_type, bool):
             to_config = [
                 mod.strings("name")

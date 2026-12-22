@@ -12,7 +12,7 @@
  - improve inviting the inline bot to chats
  - fix newlines in rich messages
  - fix dependency installation on `-h` and `--help`
- - update herokutl to 2.2.2, fixes crash on accounts with communities
+ - update nexors TL to 2.2.2, fixes crash on accounts with communities
  - fix commands and hints to match actual behavior, rework ru/en texts
 
 ## 🪐 nexors 2.2.0
@@ -45,12 +45,12 @@
  - improve look of .dlm with multiple modules
  - add missing strings to language packs, translate config descriptions
  - remove presets module
- - update herokutl to 2.2.0 and clean up requirements
+ - update nexors TL to 2.2.0 and clean up requirements
  - improve install.sh and add a workflow for testing it
  - fine-tune the installation script
  - add the universal installer to the installation command
  - add module cache with startup and periodic update checks, with an inline prompt to update (or always update) changed modules
- - add rich mode to .dlm, .help, .heroku, ping and .translate, with {img} and collapsible sections
+ - add rich mode to .dlm, .help, .nexors, ping and .translate, with {img} and collapsible sections
  - add rich message methods to the client (send, edit, get, translate, compose)
  - add module filter to .logs and per-client log options
  - add several prefixes and a target user (@user, --user) to .setprefix
@@ -73,7 +73,7 @@
  - fix grep -v with a single argument
  - fix unit leaks and races in inline forms, lists and galleries
  - fix loader.loop() stop and start race
- - fix pip output and herokutl version check
+ - fix pip output and TL library version check
  - move repository and assets to nexors-userbot
 
 ## 🪐 nexors 2.1.0
@@ -93,7 +93,7 @@
  - fix chat creation
  - add category in config
  - fix addacc self reply logic
- - add -w and --wipe argument for python3 -m heroku for wipe session, databases, loaded modules
+ - add -w and --wipe argument for python3 -m nexors for wipe session, databases, loaded modules
  - add duplicate alias warning with target command name
  - add -f and --force argument to owneradd
  - add -n and --nonick argument to owneradd
@@ -181,7 +181,7 @@
  - add successful module load debug log
  - feat(config): add expandable blockquote for section parameters display
  - fix(loader): include module name in debug log message
- - fix(heroku_config): simplify formatting of option lines
+ - fix(config): simplify formatting of option lines
  - update config formatting
  - refactor: streamline category parameter display
  - add scope for restrict ml (no_ml)
@@ -216,7 +216,7 @@
 - improve error message
 - add protection in terminal
 - add media_quote, invert_media to help, ping and info cmds
-- remove "heroku" from bot username
+- remove the old brand from the bot username
 - fix asset channel
 - add entity validation for setprefix
 - update readme
@@ -224,7 +224,7 @@
 - add multiload
 - fix error in help lib
 - add config to internet error ignore
-- update heroku-tl to 2.0.0
+- update TL library to 2.0.0
 - add time execution to eval and terminal
 - add type annotations (developer oriented)
 - add japanese language
@@ -268,10 +268,10 @@
 - add utils.create_topic
 - add operator to fcfg
 - remove invokecmd
-- remove uninstall_herokucmd
+- remove the legacy uninstall command
 - remove debugmodcmd
 - add new validator RandomLink
-- replace validators in help, herokuinfo, tester to RandomLink
+- replace validators in help, info, tester to RandomLink
 - add and remove some modules in presets
 - replace TgCrypto to TgCrypto-pyrofork
 - impove keyboard layout
@@ -319,7 +319,7 @@
 - improve error handling and add debug logging for bot command settings 
 - remove watchdog func from tester
 - remove info in photo switch
-- remove show_heroku from info
+- remove the old brand toggle from info
 - improve presets button translations
 - fix restore button invoke
 - improve logging logic
@@ -327,7 +327,7 @@
 ## 🪐 nexors 1.7.2
 
 - added autoupdate
-- updated heroku-tl to 1.7.2
+- updated TL library to 1.7.2
 - fix folder bug
 - fix request_join in quickstart
 - improve request_join logic
@@ -341,7 +341,7 @@
 - removed aeza from info
 - fixed bug in help with quote
 - loging improvements
-- add invert_media in heroku-tl
+- add invert_media in the TL library
 - fix zero CPU %
 - added config split
 - added command addacc for add account like a weburl without web
@@ -373,14 +373,14 @@
 - added restart button on "requirements installed"
 - removed cloudflare from weburl
 - update dockerfile
-- update heroku-tl to 1.1.3
+- update TL library to 1.1.3
 - fixed error with "method not mounted"
 - added bot polling sleep log to ignore filter
 
 ## 🪐 nexors 1.7.0
 
 - added banner to ping
-- added config for emoji in config (.cfg herokuconfig)
+- added config for emoji in config
 - fixed close button in .update
 - added several variables to info ({os}, {kernel}, {cpu}, {ping})
 - added command to rollback updates
@@ -389,8 +389,8 @@
 - fixed bug with reply in info
 - fixed bug with non-working .ping and .info on arch linux
 - updated .installation command
-- Telethon has been completely updated, moving to heroku-tl
-- update heroku-tl to 1.1.0
+- Telethon has been completely updated, moving to the bundled TL library
+- update TL library to 1.1.0
 - added prefix to ping
 - removed official support serv00, tothost, goorm, railway, termux
 - fix close btn
@@ -718,7 +718,7 @@
 - Fix `RecursionError` in entity cacher
 - Fix command execution with space between prefix and command
 - Fix `utils.answer` for forwarded messages
-- Remove `heroku3` from classic requirements, along with heroku installation code snippet
+- Remove the obsolete requirement, along with the old installation code snippet
 - Remove `termux_requirements.txt`
 - Remove legacy `self.get` migration from strings
 - Remake all core modules to decorators
@@ -798,7 +798,7 @@
 - Add telethon objects formatting in `.e`
 - Add :obj:`loader.SelfSuspend` to disable module commands and watcher loading, e.g. if library is unavailable
 - Add migration native modules db storage from `strings["name"]` to classname. ⚠️ Might break some stuff in the beginning in rare cases
-- Fix heroku-specific config error
+- Fix platform-specific config error
 
 ## 🌑 nexors 1.2.9
 
@@ -806,9 +806,9 @@
 
 ## 🌑 nexors 1.2.8
 
-- Add automatic webpage bot unblock in heroku waker
+- Add automatic webpage bot unblock in the waker
 - Add secure boot feature
-- Update native heroku postgre database saving method
+- Update native PostgreSQL database saving method
 - Add easter egg to `.ping`
 - Add platform-specific errors while installing requirements
 - Change postgresql column `id` datatype from int32 to int64 + legacy migration
@@ -872,7 +872,7 @@
 - Add additional nexors deps
 - Fix `load_module` reattempt
 - Reorder database read-writes to make postgres the ladder
-- Make redis optional for non-heroku users
+- Make redis optional for non-cloud users
 - Add source to Pipfile
 - New nexors dependencies list in Pipfile
 - External Redis database support
@@ -894,11 +894,11 @@
 
 ## 🌑 nexors 1.2.2
 
-- Update gitignore so git doesn't count shit on heroku
-- Visual heroku fixes in updater
+- Update gitignore for cloud deployments
+- Visual updater fixes
 - Deepsource fixes
 - Add `utils.get_entity_url`, `utils.get_message_link`, `utils.remove_html`, `utils.get_kwargs`
-- Disable modules debugging on heroku
+- Disable modules debugging in cloud mode
 - Add `.nonickusers`, `.nonickcmds`, `.nonickchats`
 - Update blacklist command docs
 - Fix grep removing everything in <...>
@@ -911,10 +911,10 @@
 ## 🌑 nexors 1.2.1
 
 - Add termux specific requirements
-- Refactor `heroku.py` app searching algorithm
+- Refactor the app searching algorithm
 - Refactor postgresql database saving process
-- Fix heroku restart message not being edited
-- Add heroku waker
+- Fix restart message not being edited
+- Add the waker
 
 ## 🌑 nexors 1.2.0
 
@@ -1326,7 +1326,7 @@ A lot of stuff: web fixes, bug fixes, automatic seamless userbot restart when ad
 
 ## 🌑 nexors 1.0.1
 
-- Drop heroku support
+- Drop legacy cloud support
 - Remove redundant code
 - Remake badge
 - Remake installer

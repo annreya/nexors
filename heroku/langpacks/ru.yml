@@ -278,8 +278,8 @@ heroku_backup:
   backupall_sent: "<tg-emoji emoji-id=5431736674147114227>🗂</tg-emoji> <b>Резервная копия базы и модулей отправлена в <a href={}>топик «Backups»</a> канала nexors-userbot</b>"
   unsafe_channel: "<blockquote>🚫 <b>Бэкап не отправлен: канал nexors-userbot небезопасен (он публичный или вы не его владелец).</b> Сделайте канал приватным и повторите.</blockquote>"
   waiting_channel: "<blockquote>⏳ <b>Канал юзербота ещё не готов, жду его создания...</b></blockquote>"
-  db_warning: "<blockquote>❗️ Обнаружен бэкап из Heroku. Если продолжить — юзербот <b>попробует</b> преобразовать его в подходящий формат для nexors.\nВозможны некоторые ошибки в преобразовании. Продолжить?</blockquote>"
-  advice_converting: "<blockquote>Вы можете вручную заменить <code>heroku.</code> на <code>nexors.</code> в содержимом бэкапа — это необходимо для его загрузки.</blockquote>"
+  db_warning: "<blockquote>❗️ Обнаружен бэкап старого формата. Если продолжить — юзербот <b>попробует</b> преобразовать его в подходящий формат для nexors.\nВозможны некоторые ошибки в преобразовании. Продолжить?</blockquote>"
+  advice_converting: "<blockquote>Вы можете вручную заменить старый префикс в содержимом бэкапа на <code>nexors.</code> — это необходимо для его загрузки.</blockquote>"
   converting_db: "🔄 Конвертирую..."
   probably_zip: "<blockquote><tg-emoji emoji-id=5121063440311386962>❌</tg-emoji> <b>Этот файл не похож на бэкап базы данных (.json).</b> Если это полный бэкап (.backup), используйте <code>{}restoreall</code> в ответ на файл.</blockquote>"
   _cls_doc: "Обрабатывает резервные копии базы данных и модулей"
@@ -881,7 +881,7 @@ translate:
   _cfg_provider: "Провайдер перевода: telegram (сохраняет форматирование) или google"
 
 quickstart:
-  base: "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji> <b>Привет.</b> Ваш юзербот <b>{}</b> теперь установлен.\n\n<blockquote>💫 <b>Нужна помощь?</b> Заходите в <a href=\"https://t.me/nexorschat\">наш чат поддержки</a>. Мы помогаем <b>всем</b>.</blockquote>\n\n<blockquote><b>Краткое руководство:</b>\n• <code>.help</code> — список модулей\n• <code>.help &lt;Имя модуля/команда&gt;</code> — описание модуля\n• <code>.dlmod &lt;ссылка&gt;</code> — загрузить модуль по ссылке\n• <code>.loadmod</code> в ответ на файл — загрузить модуль из файла\n• <code>.unloadmod &lt;Имя модуля&gt;</code> — выгрузить модуль</blockquote>\n\n<blockquote>💡 <b>nexors поддерживает модули от Heroku, Friendly-Telegram и GeekTG, а также свои собственные.</b></blockquote>"
+  base: "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji> <b>Привет.</b> Ваш юзербот <b>{}</b> теперь установлен.\n\n<blockquote>💫 <b>Нужна помощь?</b> Заходите в <a href=\"https://t.me/nexorschat\">наш чат поддержки</a>. Мы помогаем <b>всем</b>.</blockquote>\n\n<blockquote><b>Краткое руководство:</b>\n• <code>.help</code> — список модулей\n• <code>.help &lt;Имя модуля/команда&gt;</code> — описание модуля\n• <code>.dlmod &lt;ссылка&gt;</code> — загрузить модуль по ссылке\n• <code>.loadmod</code> в ответ на файл — загрузить модуль из файла\n• <code>.unloadmod &lt;Имя модуля&gt;</code> — выгрузить модуль</blockquote>\n\n<blockquote>💡 <b>nexors поддерживает модули от Friendly-Telegram и GeekTG, а также свои собственные.</b></blockquote>"
   language_saved: "🇷🇺 Язык сохранен!"
   language: "🇷🇺 Русский"
   btn_support: "🥷 Чат поддержки"

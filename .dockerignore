@@ -166,8 +166,8 @@ config.json
 *.mp3
 *.avi
 
-# Heroku-specific rules
-.heroku/
+# Legacy platform rules
+.nexors/
 .apt/
 .profile.d/
 vendor/

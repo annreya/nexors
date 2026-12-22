@@ -64,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/annreya/nexors/master/install.sh | 
 ```
 
 > - Для root-пользователей добавьте `-s -- --root` (`... | bash -s -- --root`)
-> - `HEROKU_FORCE_INSTALL=1` принудительно запускает переустановку
+> - `NEXORS_FORCE_INSTALL=1` принудительно запускает переустановку
 
 ### VPS/VDS
 > **Примечание для пользователей VPS/VDS:**  
@@ -80,7 +80,7 @@ curl -fsSL https://raw.githubusercontent.com/annreya/nexors/master/install.sh | 
   python3 -m venv .venv && \
   source .venv/bin/activate && \
   pip install -r requirements.txt && \
-  python3 -m heroku
+  python3 -m nexors
   ```
 </details>
 
@@ -94,7 +94,7 @@ curl -fsSL https://raw.githubusercontent.com/annreya/nexors/master/install.sh | 
   python3 -m venv .venv && \
   source .venv/bin/activate && \
   python3 -m pip install -r requirements.txt && \
-  python3 -m heroku
+  python3 -m nexors
   ```
 </details>
 
@@ -108,7 +108,7 @@ cd nexors && \
 python3 -m venv .venv && \
 source .venv/bin/activate && \
 python3 -m pip install -r requirements.txt && \
-python3 -m heroku
+python3 -m nexors
 ```
 </details>
 
@@ -137,7 +137,7 @@ curl -Ss https://bootstrap.pypa.io/get-pip.py | python3
 
 4. **Введите эту команду (ПКМ):**
 ```bash
-clear && git clone https://github.com/annreya/nexors && cd nexors && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python3 -m heroku
+clear && git clone https://github.com/annreya/nexors && cd nexors && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python3 -m nexors
 ```
 > **🔗Как получить API_ID и API_HASH?:** [Видео](https://youtu.be/DcqDA249Lhg?t=24)
   
@@ -151,7 +151,7 @@ clear && git clone https://github.com/annreya/nexors && cd nexors && python3 -m 
 3. <b>Дождитесь установки дистрибутива, можете заварить чай</b>
 4. <b>После успешной установки перед вами откроется терминал, введите туда:</b>
 ```bash
-sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv git ; git clone https://github.com/annreya/nexors ; cd nexors ; python3 -m venv venv ; source venv/bin/activate ; python3 -m heroku
+sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv git ; git clone https://github.com/annreya/nexors ; cd nexors ; python3 -m venv venv ; source venv/bin/activate ; python3 -m nexors
 ```
 5. <b>В конце установки появится ссылка, перейдите по ней и введите данные своей учетной записи для входа.</b>
 > Вуаля! Вы установили nexors на UserLAnd.
@@ -197,8 +197,8 @@ sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv
 
 | Тип | Ссылка |
 |------|-------|
-| Пользовательская документация | [heroku-ub.xyz](https://heroku-ub.xyz/) |
-| Документация для разработчиков | [dev.heroku-ub.xyz](https://dev.heroku-ub.xyz/) |
+| Репозиторий | [github.com/annreya/nexors](https://github.com/annreya/nexors) |
+| Чат поддержки | [t.me/nexorschat](https://t.me/nexorschat) |
 
 ---
 

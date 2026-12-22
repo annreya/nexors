@@ -277,8 +277,8 @@ heroku_backup:
   backupall_sent: "<tg-emoji emoji-id=5431736674147114227>🗂</tg-emoji> <b>Backup of the database and modules has been sent to the <a href={}>«Backups» topic</a> of the nexors-userbot channel</b>"
   unsafe_channel: "<blockquote>🚫 <b>Backup was not sent: the nexors-userbot channel is unsafe (it is public or you are not its owner).</b> Make the channel private and try again.</blockquote>"
   waiting_channel: "<blockquote>⏳ <b>The userbot channel is not ready yet, waiting for it to be created...</b></blockquote>"
-  db_warning: "<blockquote>❗️ Heroku backup detected. If you continue, the userbot will <b>try</b> to convert it to a format suitable for nexors.\nThere may be some errors in the conversion. Continue?</blockquote>"
-  advice_converting: "<blockquote>You can manually replace <code>heroku.</code> with <code>nexors.</code> in the backup content — this is necessary for loading it.</blockquote>"
+  db_warning: "<blockquote>❗️ Legacy backup detected. If you continue, the userbot will <b>try</b> to convert it to a format suitable for nexors.\nThere may be some errors in the conversion. Continue?</blockquote>"
+  advice_converting: "<blockquote>You can manually replace the legacy prefix in the backup content with <code>nexors.</code> — this is necessary for loading it.</blockquote>"
   converting_db: "🔄 Converting..."
   probably_zip: "<blockquote><tg-emoji emoji-id=5121063440311386962>❌</tg-emoji> <b>This file does not look like a database backup (.json).</b> If it is a full backup (.backup), use <code>{}restoreall</code> in reply to the file.</blockquote>"
   _cls_doc: "Processes database and module backups"
@@ -885,7 +885,7 @@ translate:
 
 quickstart:
   name: "Quickstart"
-  base: "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji> <b>Hello.</b> Your <b>{}</b> userbot is now installed.\n\n<blockquote>💫 <b>Need help?</b> Join <a href=\"https://t.me/nexorschat\">our support chat</a>. We help <b>everyone</b>.</blockquote>\n\n<blockquote><b>Quick Guide:</b>\n• <code>.help</code> — list of modules\n• <code>.help &lt;Module name/command&gt;</code> — module description\n• <code>.dlmod &lt;link&gt;</code> — load a module from a link\n• <code>.loadmod</code> as a reply to a file — load a module from it\n• <code>.unloadmod &lt;Module name&gt;</code> — unload a module</blockquote>\n\n<blockquote>💡 <b>nexors supports modules from Heroku, Friendly-Telegram and GeekTG, as well as its own.</b></blockquote>"
+  base: "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji> <b>Hello.</b> Your <b>{}</b> userbot is now installed.\n\n<blockquote>💫 <b>Need help?</b> Join <a href=\"https://t.me/nexorschat\">our support chat</a>. We help <b>everyone</b>.</blockquote>\n\n<blockquote><b>Quick Guide:</b>\n• <code>.help</code> — list of modules\n• <code>.help &lt;Module name/command&gt;</code> — module description\n• <code>.dlmod &lt;link&gt;</code> — load a module from a link\n• <code>.loadmod</code> as a reply to a file — load a module from it\n• <code>.unloadmod &lt;Module name&gt;</code> — unload a module</blockquote>\n\n<blockquote>💡 <b>nexors supports modules from Friendly-Telegram and GeekTG, as well as its own.</b></blockquote>"
   language_saved: "🇬🇧 Language saved!"
   language: "🇬🇧 English"
   btn_support: "🥷 Support chat"

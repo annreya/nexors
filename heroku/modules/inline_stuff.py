@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -181,15 +181,15 @@ class InlineStuff(loader.Module):
         modules = self.get("bot_modules", [])
         return [str(name) for name in modules] if isinstance(modules, list) else []
 
+    @staticmethod
+    def _bot_module_class_name(module) -> str:
+        if isinstance(module, str):
+            return module
+        return getattr(getattr(module, "__class__", None), "__name__", "")
+
     def _bot_module_enabled(self, module) -> bool:
-        if module is None:
-            return False
-        name = (
-            module
-            if isinstance(module, str)
-            else getattr(getattr(module, "__class__", None), "__name__", "")
-        )
-        return name in self._bot_modules()
+        name = self._bot_module_class_name(module)
+        return bool(name) and name in self._bot_modules()
 
     def _bot_module_title(self, class_name: str) -> str:
         module = self.lookup(class_name)
@@ -203,12 +203,26 @@ class InlineStuff(loader.Module):
                     pass
         return class_name
 
+    def _lookup_bot_module(self, query: str):
+        query = (query or "").strip()
+        if not query:
+            return None
+        module = self.lookup(query)
+        if module is not None and not isinstance(module, loader.Library):
+            return module
+        lowered = query.lower()
+        for mod in self.allmodules.modules:
+            class_name = mod.__class__.__name__
+            aliases = {class_name.lower()}
+            if class_name.lower().endswith("mod"):
+                aliases.add(class_name[:-3].lower())
+            aliases.add(self._bot_module_title(class_name).lower())
+            if lowered in aliases:
+                return mod
+        return None
+
     def _toggle_bot_module(self, module) -> bool:
-        name = (
-            module
-            if isinstance(module, str)
-            else getattr(getattr(module, "__class__", None), "__name__", "")
-        )
+        name = self._bot_module_class_name(module)
         modules = self._bot_modules()
         if name in modules:
             modules.remove(name)
@@ -218,6 +232,10 @@ class InlineStuff(loader.Module):
             enabled = True
         self.set("bot_modules", modules)
         return enabled
+
+    @staticmethod
+    def _back_row(label: str = "Назад") -> str:
+        return rich_button_row([(label, "nx:menu")])
 
     def _bot_commands_enabled(self) -> bool:
         return bool(self._bot_modules())
@@ -274,7 +292,7 @@ class InlineStuff(loader.Module):
         ]
         if notice:
             parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
-        parts.append(rich_button_row([(back, "nx:menu")]))
+        parts.append(self._back_row(back))
         return "\n".join(parts)
 
     async def _execute_bot_command(
@@ -724,7 +742,7 @@ class InlineStuff(loader.Module):
                 html = (
                     "<h1>Свой префикс</h1><p>Отправьте новый префикс одним сообщением "
                     "(один символ, например <code>.</code>).</p>\n"
-                    + rich_button_row([("Назад", "nx:menu")])
+                    + self._back_row()
                 )
                 with contextlib.suppress(Exception):
                     await call.edit(rich_message=html)
@@ -811,7 +829,7 @@ class InlineStuff(loader.Module):
                 await answer()
                 html = (
                     "<h1>Добавить овнера</h1><p>Отправьте ID или @юзернейм пользователя одним сообщением.</p>\n"
-                    + rich_button_row([("Назад", "nx:menu")])
+                    + self._back_row()
                 )
                 with contextlib.suppress(Exception):
                     await call.edit(rich_message=html)
@@ -840,7 +858,7 @@ class InlineStuff(loader.Module):
             html = (
                 "<h1>Перезагрузка</h1><p>Чтобы перезапустить юзербот, отправьте команду "
                 "<code>.restart -f</code> в чате с юзерботом.</p>\n"
-                + rich_button_row([("Назад", "nx:menu")])
+                + self._back_row()
             )
             with contextlib.suppress(Exception):
                 await call.edit(rich_message=html)

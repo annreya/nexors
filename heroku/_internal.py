@@ -3,8 +3,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -317,9 +317,9 @@ def restart():
     if "--sandbox" in " ".join(sys.argv):
         exit(0)
 
-    if "HEROKU_DO_NOT_RESTART2" in os.environ:
+    if "NEXORS_DO_NOT_RESTART2" in os.environ:
         print(
-            "nexors TL version 1.0.2 or higher is required, use `pip install heroku-tl-new -U` for update."
+            "nexors TL version 1.0.2 or higher is required; update the TL library via pip."
         )
         sys.exit(0)
 
@@ -327,10 +327,10 @@ def restart():
 
     print("🔄 Restarting...")
 
-    if "HEROKU_DO_NOT_RESTART" not in os.environ:
-        os.environ["HEROKU_DO_NOT_RESTART"] = "1"
+    if "NEXORS_DO_NOT_RESTART" not in os.environ:
+        os.environ["NEXORS_DO_NOT_RESTART"] = "1"
     else:
-        os.environ["HEROKU_DO_NOT_RESTART2"] = "1"
+        os.environ["NEXORS_DO_NOT_RESTART2"] = "1"
 
     if "DOCKER" in os.environ or sys.platform == "win32":
         atexit.register(get_startup_callback())

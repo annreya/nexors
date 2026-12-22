@@ -5,8 +5,8 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 # ©️ Codrago, 2024-2030
-# This file is a part of Heroku Userbot
-# 🌐 https://github.com/Heroku-userbot/Heroku
+# This file is a part of nexors Userbot
+# 🌐 https://github.com/annreya/nexors
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -30,7 +30,7 @@ class LocalStorage:
     """Saves modules to disk and fetches them if remote storage is not available."""
 
     def __init__(self):
-        self._path = os.path.join(os.path.expanduser("~"), ".heroku", "modules_cache")
+        self._path = os.path.join(os.path.expanduser("~"), ".nexors", "modules_cache")
         self._tracked_total_size: int | None = None
         self._ensure_dirs()
 
