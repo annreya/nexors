@@ -119,7 +119,9 @@ class Help(loader.Module):
     def _commands_mono(self, commands: list[str]) -> str:
         if not commands:
             return ""
-        return "<code>" + " · ".join(utils.escape_html(name) for name in commands) + "</code>"
+        return " · ".join(
+            f"<code>{utils.escape_html(name)}</code>" for name in commands
+        )
 
     async def _module_commands(self, message, module) -> list[str]:
         commands = []
@@ -212,7 +214,10 @@ class Help(loader.Module):
         except Exception:
             header = f"<b>Модулей: {len(self.allmodules.modules)}, скрыто: {0 if force else hidden_count}</b>"
 
-        parts = [f"<h1>{self._text('name', 'Help')}</h1>", f"<p>{header}</p>"]
+        parts = [
+            f"<h1>{self._text('name', 'Help')}</h1>",
+            f"<blockquote>{header}</blockquote>",
+        ]
 
         show_core = not only_loaded
         show_loaded = not only_core
