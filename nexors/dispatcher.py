@@ -351,10 +351,19 @@ class CommandDispatcher:
         present = False
         bot_id = getattr(inline, "bot_id", None)
         if bot_id:
-            try:
-                present = await self._client.get_participant(chat_id, bot_id) is not None
-            except Exception:
-                present = False
+            targets = [bot_id]
+            username = getattr(inline, "bot_username", None)
+            if username:
+                targets.append(f"@{username}")
+            for target in targets:
+                try:
+                    present = (
+                        await self._client.get_permissions(chat_id, target) is not None
+                    )
+                except Exception:
+                    present = False
+                if present:
+                    break
         cache[chat_id] = (present, now)
         return present
 
@@ -467,7 +476,10 @@ class CommandDispatcher:
             and getattr(inline, "bot_id", None)
             and not getattr(message, "is_private", True)
             and cmd_handler
-            and await self._bot_in_chat(inline, utils.get_chat_id(message))
+            and await self._bot_in_chat(
+                inline,
+                getattr(message, "chat_id", None) or utils.get_chat_id(message),
+            )
         ):
             return False
 

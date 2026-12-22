@@ -485,7 +485,7 @@ class TestMod(loader.Module):
         if self.config["rich_mode"]:
             rich_message = re.sub(
                 r"</blockquote>\s*<blockquote",
-                "</blockquote><br><blockquote",
+                "</blockquote><p>\u00a0</p><blockquote",
                 placeholders_msg,
             )
             rich_message = rich_message.replace("\r\n", "<br>").replace("\n", "<br>")

@@ -313,7 +313,24 @@ class TelethonBot:
             reply_markup=self.client.build_reply_markup(reply_markup),
             rich_message=rich_input,
         )
-        result = await self.client(request)
+        try:
+            result = await self.client(request)
+        except Exception as error:
+            if "RICH_MESSAGE" not in str(error).upper():
+                raise
+            fallback_request = SendMessageRequest(
+                peer=entity,
+                message=fallback_text,
+                entities=fallback_entities or None,
+                no_webpage=True,
+                silent=disable_notification,
+                reply_to=request.reply_to,
+                reply_markup=self.client.build_reply_markup(reply_markup),
+            )
+            result = await self.client(fallback_request)
+            return self.client._get_response_message(
+                fallback_request, result, entity
+            )
         return self.client._get_response_message(request, result, entity)
 
     async def send_rich_document(
@@ -419,7 +436,20 @@ class TelethonBot:
                 rich_message=rich_input,
                 reply_markup=markup,
             )
-            return await self.client(request)
+            try:
+                return await self.client(request)
+            except Exception as error:
+                if "RICH_MESSAGE" not in str(error).upper():
+                    raise
+                return await self.client(
+                    EditInlineBotMessageRequest(
+                        id=request.id,
+                        message=fallback_text,
+                        entities=fallback_entities or None,
+                        no_webpage=True,
+                        reply_markup=markup,
+                    )
+                )
 
         entity = await self.client.get_input_entity(chat_id)
         request = EditMessageRequest(
@@ -431,7 +461,21 @@ class TelethonBot:
             rich_message=rich_input,
             reply_markup=markup,
         )
-        return await self.client(request)
+        try:
+            return await self.client(request)
+        except Exception as error:
+            if "RICH_MESSAGE" not in str(error).upper():
+                raise
+            return await self.client(
+                EditMessageRequest(
+                    peer=entity,
+                    id=message_id,
+                    message=fallback_text,
+                    entities=fallback_entities or None,
+                    no_webpage=True,
+                    reply_markup=markup,
+                )
+            )
 
     async def send_document(
         self,
