@@ -149,10 +149,21 @@ class UpdaterMod(loader.Module):
                 if now - self._last_git_fetch >= self._GIT_FETCH_INTERVAL:
                     logger.debug("Fetching changelog from %s", origin.url)
                     subprocess.run(
-                        ["git", "fetch", "--quiet", "origin"],
+                        [
+                            "git",
+                            "-c",
+                            "http.lowSpeedLimit=100",
+                            "-c",
+                            "http.lowSpeedTime=8",
+                            "fetch",
+                            "--quiet",
+                            "origin",
+                        ],
                         cwd=repo.working_dir,
-                        timeout=60,
-                        capture_output=True,
+                        timeout=20,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
                         check=False,
                     )
                     self._last_git_fetch = now
@@ -225,7 +236,9 @@ class UpdaterMod(loader.Module):
         if NO_GIT:
             return
         try:
-            current, self._pending, changelog = self._get_update_state()
+            current, self._pending, changelog = await asyncio.to_thread(
+                self._get_update_state
+            )
         except Exception as e:
             self._log_git_poll_error(e)
             return
