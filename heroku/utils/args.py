@@ -19,13 +19,18 @@ parser = herokutl.utils.sanitize_parse_mode("html")
 logger = logging.getLogger(__name__)
 
 
-def iter_attrs(obj: typing.Any, /) -> list[tuple[str, typing.Any]]:
+def iter_attrs(obj: typing.Any, /) -> typing.Iterator[tuple[str, typing.Any]]:
     """
-    Returns list of attributes of object
-    :param obj: Object to iterate over
-    :return: List of attributes and their values
+    Yields attributes of an object, skipping properties and attributes
+    whose descriptors raise (e.g. module properties during shutdown).
     """
-    return ((attr, getattr(obj, attr)) for attr in dir(obj))
+    for attr in dir(obj):
+        try:
+            if isinstance(inspect.getattr_static(obj, attr), property):
+                continue
+            yield attr, getattr(obj, attr)
+        except Exception:
+            continue
 
 
 def validate_html(html: str) -> str:
