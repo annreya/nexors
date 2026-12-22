@@ -317,10 +317,13 @@ class UpdaterMod(loader.Module):
     @loader.callback_handler()
     async def update_call(self, call: InlineCall):
         """Process update buttons clicks"""
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        if raw not in {"heroku/update", "heroku/ignore_upd"}:
+            return
         if NO_GIT:
             await call.answer(utils.remove_html(self.strings["no_git"]), show_alert=True)
-            return
-        if call.data not in {"heroku/update", "heroku/ignore_upd"}:
             return
 
         if call.data == "heroku/ignore_upd":
@@ -558,6 +561,7 @@ class UpdaterMod(loader.Module):
     async def update(self, message: Message):
         if NO_GIT:
             await utils.answer(message, self.strings["no_git"])
+            self.config["autoupdate"] = False
             return
         if "-f" not in utils.get_args_raw(message):
             try:
@@ -601,6 +605,10 @@ class UpdaterMod(loader.Module):
     @loader.command()
     async def autoupdate(self, message: Message):
         """| switch autoupdate state"""
+        if NO_GIT:
+            await utils.answer(message, self.strings["no_git"])
+            self.config["autoupdate"] = False
+            return
         self.config["autoupdate"] = not self.config["autoupdate"]
         if self.config["autoupdate"]:
             await utils.answer(message, self.strings["autoupdate_on"])

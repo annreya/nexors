@@ -324,7 +324,7 @@ class InlineManager(
                 self._db.set("heroku.inline", "bot_api_id", BOT_FALLBACK_API[0])
                 self._db.set("heroku.inline", "bot_api_hash", BOT_FALLBACK_API[1])
 
-            self._bot = TelethonBot(self._bot_client, self._client)
+            self._bot = TelethonBot(self._bot_client, self._client, self._token)
             self._register_builtin_handlers()
             bot_me: User = await self._bot_client.get_me()
             telegram_id = bot_me.id

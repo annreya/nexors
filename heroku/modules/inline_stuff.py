@@ -10,15 +10,21 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
+import contextlib
+import random
 import re
 import string
-import random
+import time
 
 from herokutl.tl.types import Message
 
-from .. import loader, utils
-from ..inline.types import BotInlineMessage, InlineCall
-from ..utils.design import prepare_html_for_client
+from .. import loader, main, translations, utils
+from ..inline.types import BotInlineCall, BotInlineMessage, InlineCall
+from ..utils.design import (
+    decode_button_data,
+    prepare_html_for_client,
+    rich_button_row,
+)
 
 
 @loader.tds
@@ -26,6 +32,9 @@ class InlineStuff(loader.Module):
     """Provides support for inline stuff"""
 
     strings = {"name": "InlineStuff"}
+
+    def __init__(self):
+        self._pending: dict[int, dict] = {}
 
     @loader.watcher(
         "out",
@@ -71,8 +80,6 @@ class InlineStuff(loader.Module):
     @loader.command()
     async def ch_heroku_bot(self, message: Message):
         args = utils.get_args_raw(message).strip("@")
-
-        from .. import main
 
         if not args:
             uid = utils.rand(7)
@@ -126,81 +133,625 @@ class InlineStuff(loader.Module):
             ),
         )
 
-    async def bot_watcher(self, message: BotInlineMessage):
-        match message.text:
-            case "/start":
-                await message.answer_photo(
-                    "https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
-                    caption=prepare_html_for_client(
-                        self._client,
-                        self.strings["this_is_heroku"].format(
-                            (
-                                "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji>"
-                                if self._client.heroku_me.premium is True
-                                else ""
-                            ),
-                            utils.get_platform_emoji() if self._client.heroku_me.premium is True else "nexors",
-                        ),
-                    ),
-                    reply_markup=self.inline.generate_markup(
-                        markup_obj=[
-                            [
-                                {
-                                    "text": "GitHub",
-                                    "url": "https://github.com/annreya/nexors",
-                                    "emoji_id": "5231065262228250587",
-                                }
-                            ],
-                            [
-                                {
-                                    "text": self.strings["support_chat_caption"],
-                                    "url": "https://t.me/heroku_talks",
-                                    "emoji_id": "5363805650327450240",
-                                }
-                            ],
-                        ]
-                    ),
+    # ───────────────────────── bot menu ─────────────────────────
+
+    def _bot_allowed(self, uid) -> bool:
+        security = getattr(getattr(self._client, "dispatcher", None), "security", None)
+        owners = set(getattr(security, "_owner", []) or []) if security else set()
+        return uid == self._client.tg_id or uid in owners
+
+    def _bot_lang(self, uid: int) -> str:
+        prefs = self.get("lang_by_user", {}) or {}
+        if isinstance(prefs, dict) and prefs.get(str(uid)):
+            return "en" if str(prefs[str(uid)]).startswith("en") else "ru"
+        global_lang = self._db.get(translations.__name__, "lang", "ru") or "ru"
+        return "en" if str(global_lang).lower().startswith("en") else "ru"
+
+    def _set_bot_lang(self, uid: int, code: str):
+        prefs = dict(self.get("lang_by_user", {}) or {})
+        prefs[str(uid)] = code
+        self.set("lang_by_user", prefs)
+
+    def _user_prefix(self, uid: int) -> str:
+        try:
+            return utils.user_prefixes(
+                self._db, main.__name__, uid, self._client.tg_id
+            )[0]
+        except Exception:
+            return "."
+
+    def _allow_long_prefix(self) -> bool:
+        settings = self.lookup("CoreMod")
+        try:
+            return bool(settings.config.get("allow_nonstandart_prefixes"))
+        except Exception:
+            return False
+
+    def _hub_html(self, uid: int) -> str:
+        return utils.bot_settings_root(
+            self._user_prefix(uid),
+            self._bot_lang(uid),
+            show_owners=uid == self._client.tg_id,
+        )
+
+    def _onboarding_welcome(self, uid: int) -> str:
+        if self._bot_lang(uid) == "en":
+            text = (
+                "<h1>nexors</h1>"
+                "<p>Welcome to nexors!<br><br>"
+                "The userbot is installed. Here, in this bot, you can configure it: "
+                "language, prefix, backups and other modules. "
+                "Only the owner and added owners have access.</p>"
+            )
+            label = "Continue"
+        else:
+            text = (
+                "<h1>nexors</h1>"
+                "<p>Добро пожаловать в nexors!<br><br>"
+                "Юзербот установлен. Здесь, в этом боте, вы настраиваете его под себя: "
+                "язык, префикс, резервные копии и остальные модули. "
+                "Доступ к боту есть только у владельца и его овнеров.</p>"
+            )
+            label = "Продолжить"
+        return text + "\n" + rich_button_row([(label, "nx:onb:lang")])
+
+    def _done_html(self, uid: int) -> str:
+        if self._bot_lang(uid) == "en":
+            return (
+                "<h1>Done</h1><p>The userbot is configured and ready.</p>\n"
+                + rich_button_row([("Settings", "nx:menu")])
+            )
+        return (
+            "<h1>Готово</h1><p>Юзербот настроен и готов к работе.</p>\n"
+            + rich_button_row([("Настройки", "nx:menu")])
+        )
+
+    def _lang_panel(self, uid: int, onboarding: bool = False) -> str:
+        suffix = ":onb" if onboarding else ""
+        back_label = "Back" if self._bot_lang(uid) == "en" else "Назад"
+        title = "Language" if self._bot_lang(uid) == "en" else "Язык"
+        desc = (
+            "Choose the interface language:"
+            if self._bot_lang(uid) == "en"
+            else "Выберите язык интерфейса:"
+        )
+        rows = [
+            [
+                ("Русский", f"nx:lang:set:ru{suffix}"),
+                ("English", f"nx:lang:set:en{suffix}"),
+            ]
+        ]
+        if not onboarding:
+            rows.append([(back_label, "nx:menu")])
+        return (
+            f"<h1>{title}</h1><p>{desc}</p>\n"
+            + "\n".join(rich_button_row(row) for row in rows)
+        )
+
+    def _prefix_panel(self, uid: int, notice: str = "") -> str:
+        en = self._bot_lang(uid) == "en"
+        is_main = uid == self._client.tg_id
+        prefix = self._user_prefix(uid)
+        title = "Prefix" if en else "Префикс"
+        if en:
+            current = (
+                f"Current prefix: <code>{utils.escape_html(prefix)}</code>"
+                + ("" if is_main else " (personal)")
+            )
+        else:
+            current = (
+                f"Текущий префикс: <code>{utils.escape_html(prefix)}</code>"
+                + ("" if is_main else " (личный)")
+            )
+
+        parts = [f"<h1>{title}</h1>", f"<p>{current}</p>"]
+        if notice:
+            parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+
+        rows = []
+        quick = [".", "!", "/", ",", "&"]
+        rows.append(
+            [
+                (p, f"nx:prefix:set:{p}")
+                for p in quick
+            ]
+        )
+        custom_label = "Custom prefix" if en else "Свой префикс"
+        rows.append([(custom_label, "nx:prefix:custom")])
+        if not is_main:
+            reset_label = "Use global" if en else "Сбросить на общий"
+            rows.append([(reset_label, "nx:prefix:reset")])
+        rows.append([("Back" if en else "Назад", "nx:menu")])
+        parts.append("\n".join(rich_button_row(row) for row in rows))
+        return "\n".join(parts)
+
+    def _backup_panel(
+        self, uid: int, onboarding: bool = False, notice: str = ""
+    ) -> str:
+        en = self._bot_lang(uid) == "en"
+        hours = self._backup_hours()
+        suffix = ":onb" if onboarding else ""
+        if en:
+            title = "Backups"
+            current = (
+                "Auto backups are disabled."
+                if hours == 0
+                else f"Current interval: every {hours} h."
+            )
+            labels = [
+                ("6 h", f"nx:backup:set:6{suffix}"),
+                ("12 h", f"nx:backup:set:12{suffix}"),
+                ("24 h", f"nx:backup:set:24{suffix}"),
+            ]
+            week = ("Every week", f"nx:backup:set:168{suffix}")
+            off = ("Disable", f"nx:backup:set:0{suffix}")
+            back = "Back"
+        else:
+            title = "Бэкапы"
+            current = (
+                "Автобэкапы отключены."
+                if hours == 0
+                else f"Текущая периодичность: каждые {hours} ч."
+            )
+            labels = [
+                ("6 ч", f"nx:backup:set:6{suffix}"),
+                ("12 ч", f"nx:backup:set:12{suffix}"),
+                ("24 ч", f"nx:backup:set:24{suffix}"),
+            ]
+            week = ("Раз в неделю", f"nx:backup:set:168{suffix}")
+            off = ("Отключить", f"nx:backup:set:0{suffix}")
+            back = "Назад"
+
+        parts = [f"<h1>{title}</h1>", f"<p>{current}</p>"]
+        if notice:
+            parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+        rows = [labels, [week], [off]]
+        if not onboarding:
+            rows.append([(back, "nx:menu")])
+        parts.append("\n".join(rich_button_row(row) for row in rows))
+        return "\n".join(parts)
+
+    def _backup_hours(self) -> int:
+        backup = self.lookup("HerokuBackupMod")
+        if backup is None:
+            return 0
+        period = backup.get("period")
+        if period in (None, False, "disabled", 0):
+            return 0
+        try:
+            period = float(period)
+        except Exception:
+            return 0
+        seconds = period * 3600 if period < 200 else period
+        if seconds <= 0:
+            return 0
+        return max(1, round(seconds / 3600))
+
+    async def _owners_html(self, uid: int) -> str:
+        en = self._bot_lang(uid) == "en"
+        security = self._client.dispatcher.security
+        owners = list(
+            dict.fromkeys(
+                [self._client.tg_id]
+                + [int(item) for item in (getattr(security, "_owner", []) or [])]
+            )
+        )
+        lines = []
+        rows = []
+        for owner_id in owners:
+            name = str(owner_id)
+            with contextlib.suppress(Exception):
+                entity = await self._client.get_entity(owner_id)
+                first_name = getattr(entity, "first_name", "") or ""
+                last_name = getattr(entity, "last_name", "") or ""
+                username = getattr(entity, "username", "") or ""
+                full = " ".join(part for part in (first_name, last_name) if part).strip()
+                name = (
+                    f"{full} (@{username})" if username and full else (f"@{username}" if username else full or str(owner_id))
                 )
-            case "/profile":
-                if message.from_user.id != self.client.tg_id:
-                    pass
+            marker = " (owner)" if en and owner_id == self._client.tg_id else (
+                " (владелец)" if not en and owner_id == self._client.tg_id else ""
+            )
+            lines.append(
+                f"<code>{owner_id}</code> — {utils.escape_html(name)}{marker}"
+            )
+            if owner_id != self._client.tg_id:
+                rows.append(
+                    [
+                        (
+                            f"Удалить {owner_id}" if not en else f"Remove {owner_id}",
+                            f"nx:owners:rm:{owner_id}",
+                        )
+                    ]
+                )
+
+        add_label = "Add owner" if en else "Добавить овнера"
+        rows.append([(add_label, "nx:owners:add")])
+        rows.append([("Back" if en else "Назад", "nx:menu")])
+        text = (
+            "<h1>Owners</h1>" if en else "<h1>Овнеры</h1>"
+        )
+        desc = (
+            "<p>Each owner has a personal prefix and own bot settings; they do not overwrite each other.</p>"
+            if en
+            else "<p>У каждого овнера свой префикс и свои настройки в боте — они не перезаписывают друг друга.</p>"
+        )
+        return (
+            f"{text}<blockquote>{'<br>'.join(lines)}</blockquote>{desc}\n"
+            + "\n".join(rich_button_row(row) for row in rows)
+        )
+
+    def _apply_prefix(self, uid: int, value: str) -> tuple[bool, str]:
+        value = (value or "").strip()
+        if (
+            not value
+            or value == "s"
+            or ":" in value
+            or any(char.isspace() for char in value)
+            or (len(value) != 1 and not self._allow_long_prefix())
+        ):
+            return (
+                False,
+                "Некорректный префикс: один символ без пробелов (длинные префиксы — после включения allow_nonstandart_prefixes)."
+                if self._bot_lang(uid) != "en"
+                else "Invalid prefix: one character without spaces.",
+            )
+        if uid == self._client.tg_id:
+            self._db.set(main.__name__, "command_prefix", value)
+            self._db.set(main.__name__, "command_prefix_aliases", [])
+        else:
+            personal = dict(self._db.get(main.__name__, "command_prefixes", {}) or {})
+            personal[str(uid)] = value
+            self._db.set(main.__name__, "command_prefixes", personal)
+        return True, ""
+
+    async def _apply_prefix_text(self, message: BotInlineMessage, uid: int, text: str):
+        self._pending.pop(uid, None)
+        ok, error = self._apply_prefix(uid, text)
+        html = (
+            self._hub_html(uid)
+            if ok
+            else self._prefix_panel(uid, notice=error)
+        )
+        with contextlib.suppress(Exception):
+            await self.inline.bot.send_rich_message(message.chat_id, html=html)
+
+    async def _apply_owner_add(
+        self, message: BotInlineMessage, uid: int, text: str
+    ):
+        security = self._client.dispatcher.security
+        raw = text.strip()
+        entity = None
+        with contextlib.suppress(Exception):
+            target = int(raw) if re.fullmatch(r"-?\d+", raw) else raw.lstrip("@")
+            entity = await self._client.get_entity(target)
+        if entity is None or not getattr(entity, "id", None):
+            with contextlib.suppress(Exception):
+                await self.inline.bot.send_message(
+                    message.chat_id,
+                    "Не удалось найти пользователя. Отправьте ID или @юзернейм ещё раз либо /start для отмены."
+                    if self._bot_lang(uid) != "en"
+                    else "User not found. Send ID or @username again or /start to cancel.",
+                )
+            return
+
+        owners = getattr(security, "_owner", [])
+        if entity.id not in owners:
+            owners.append(entity.id)
+            security._reload_rights(force=True)
+        self._pending.pop(uid, None)
+        html = await self._owners_html(uid)
+        with contextlib.suppress(Exception):
+            await self.inline.bot.send_rich_message(message.chat_id, html=html)
+
+    async def _owner_remove(self, call: BotInlineCall, uid: int, target):
+        security = self._client.dispatcher.security
+        owners = getattr(security, "_owner", [])
+        if target == self._client.tg_id or target not in owners:
+            with contextlib.suppress(Exception):
+                await call.answer("Нельзя удалить этот аккаунт", alert=True)
+            return
+        with contextlib.suppress(Exception):
+            owners.remove(target)
+            security._reload_rights(force=True)
+        with contextlib.suppress(Exception):
+            await call.answer("Овнер удалён")
+        with contextlib.suppress(Exception):
+            await call.edit(rich_message=await self._owners_html(uid))
+
+    @loader.callback_handler()
+    async def bot_menu_callback(self, call: BotInlineCall):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if not data.startswith("nx:"):
+            return
+
+        uid = getattr(call, "sender_id", None) or getattr(
+            getattr(call, "from_user", None), "id", None
+        )
+        if not self._bot_allowed(uid):
+            with contextlib.suppress(Exception):
+                await call.answer("Доступно только владельцу и овнерам", alert=True)
+            return
+
+        parts = data.split(":")
+        action = parts[1] if len(parts) > 1 else ""
+
+        async def answer(text: str | None = None, alert: bool = False):
+            with contextlib.suppress(Exception):
+                await call.answer(text or "", alert=alert)
+
+        if action == "menu":
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=self._hub_html(uid))
+            return
+
+        if action == "close":
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(
+                    "<p>Меню закрыто. Напишите /start боту, чтобы открыть его снова.</p>"
+                )
+            return
+
+        if action == "onb":
+            sub = parts[2] if len(parts) > 2 else ""
+            await answer()
+            if sub == "lang":
+                html = self._lang_panel(uid, onboarding=True)
+            elif sub == "welcome":
+                html = self._onboarding_welcome(uid)
+            else:
+                html = self._onboarding_welcome(uid)
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=html)
+            return
+
+        if action == "lang":
+            if len(parts) >= 4 and parts[2] == "set":
+                code = parts[3]
+                onboarding = "onb" in parts[4:]
+                if code not in {"ru", "en"}:
+                    await answer("Недоступный язык", alert=True)
+                    return
+                self._set_bot_lang(uid, code)
+                if uid == self._client.tg_id:
+                    self._db.set(translations.__name__, "lang", code)
+                    with contextlib.suppress(Exception):
+                        await self.allmodules.reload_translations()
+                await answer("Сохранено" if code == "ru" else "Saved")
+                if onboarding:
+                    with contextlib.suppress(Exception):
+                        await call.edit(
+                            rich_message=self._backup_panel(uid, onboarding=True)
+                        )
                 else:
-                    await message.answer_photo(
-                        "https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
-                        caption=prepare_html_for_client(
-                            self._client,
-                            self.strings["profile_cmd"].format(
-                                prefix=utils.escape_html(self.get_prefix()),
-                                ram_usage=utils.get_ram_usage(),
-                                cpu_usage=utils.get_cpu_usage(),
-                                host=utils.get_named_platform(),
-                            ),
-                        ),
-                        reply_markup=self.inline.generate_markup(
-                            markup_obj=[
-                                [
-                                    {
-                                        "text": self.strings["btn_restart"],
-                                        "callback": self.restart,
-                                        "style": "primary",
-                                        "args": (message,),
-                                        "emoji_id": "5873204392429096339",
-                                    }
-                                ],
-                                [
-                                    {
-                                        "text": self.strings["btn_reset_prefix"],
-                                        "callback": self.reset_prefix,
-                                        "style": "primary",
-                                        "args": (message,),
-                                        "emoji_id": "5870903672937911120",
-                                    }
-                                ],
-                            ]
-                        ),
-                    )
-            case _:
+                    with contextlib.suppress(Exception):
+                        await call.edit(rich_message=self._lang_panel(uid))
                 return
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=self._lang_panel(uid))
+            return
+
+        if action == "prefix":
+            sub = parts[2] if len(parts) > 2 else ""
+            if sub == "set" and len(parts) >= 4:
+                await answer()
+                ok, error = self._apply_prefix(uid, parts[3])
+                with contextlib.suppress(Exception):
+                    await call.edit(
+                        rich_message=(
+                            self._hub_html(uid)
+                            if ok
+                            else self._prefix_panel(uid, notice=error)
+                        )
+                    )
+                return
+            if sub == "custom":
+                self._pending[uid] = {"kind": "prefix"}
+                await answer()
+                html = (
+                    "<h1>Свой префикс</h1><p>Отправьте новый префикс одним сообщением "
+                    "(один символ, например <code>.</code>).</p>\n"
+                    + rich_button_row([("Отмена", "nx:menu")])
+                )
+                with contextlib.suppress(Exception):
+                    await call.edit(rich_message=html)
+                return
+            if sub == "reset":
+                personal = dict(self._db.get(main.__name__, "command_prefixes", {}) or {})
+                personal.pop(str(uid), None)
+                self._db.set(main.__name__, "command_prefixes", personal)
+                await answer("Сохранено")
+                with contextlib.suppress(Exception):
+                    await call.edit(rich_message=self._prefix_panel(uid))
+                return
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=self._prefix_panel(uid))
+            return
+
+        if action == "backup":
+            sub = parts[2] if len(parts) > 2 else ""
+            if sub == "set" and len(parts) >= 4:
+                onboarding = "onb" in parts[4:]
+                try:
+                    hours = max(0, int(parts[3]))
+                except ValueError:
+                    hours = 0
+                backup = self.lookup("HerokuBackupMod")
+                if backup is None:
+                    await answer("Модуль бэкапов недоступен", alert=True)
+                    return
+                if hours == 0:
+                    backup.set("period", "disabled")
+                else:
+                    backup.set("period", hours * 3600)
+                    backup.set("last_backup", round(time.time()))
+                    with contextlib.suppress(Exception):
+                        backup.handler.start()
+                await answer("Сохранено")
+                if onboarding:
+                    self.set("onboarded", True)
+                    with contextlib.suppress(Exception):
+                        await call.edit(rich_message=self._done_html(uid))
+                else:
+                    with contextlib.suppress(Exception):
+                        await call.edit(
+                            rich_message=self._backup_panel(uid, notice="Сохранено")
+                        )
+                return
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=self._backup_panel(uid))
+            return
+
+        if action == "cfg":
+            await answer()
+            cfg = self.lookup("HerokuConfigMod")
+            if cfg is None:
+                await answer("Модуль конфигурации недоступен", alert=True)
+                return
+            with contextlib.suppress(Exception):
+                await cfg.open_bot_config(call)
+            return
+
+        if action == "help":
+            await answer()
+            help_mod = self.lookup("Help")
+            if help_mod is None:
+                await answer("Модуль помощи недоступен", alert=True)
+                return
+            with contextlib.suppress(Exception):
+                ctx = help_mod._callback_message(call)
+                html, _ = await help_mod._build_help_html(ctx, False, False, False, "")
+                await call.edit(rich_message=html)
+            return
+
+        if action == "owners":
+            sub = parts[2] if len(parts) > 2 else ""
+            if uid != self._client.tg_id:
+                await answer("Управление овнерами доступно только владельцу", alert=True)
+                return
+            if sub == "add":
+                self._pending[uid] = {"kind": "owner_add"}
+                await answer()
+                html = (
+                    "<h1>Добавить овнера</h1><p>Отправьте ID или @юзернейм пользователя одним сообщением.</p>\n"
+                    + rich_button_row([("Отмена", "nx:menu")])
+                )
+                with contextlib.suppress(Exception):
+                    await call.edit(rich_message=html)
+                return
+            if sub == "rm" and len(parts) >= 4:
+                try:
+                    target = int(parts[3])
+                except ValueError:
+                    await answer("Некорректный ID", alert=True)
+                    return
+                await self._owner_remove(call, uid, target)
+                return
+            await answer()
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=await self._owners_html(uid))
+            return
+
+        if action == "restart":
+            await answer()
+            html = (
+                "<h1>Перезагрузка</h1><p>Чтобы перезапустить юзербот, отправьте команду "
+                "<code>.restart -f</code> в чате с юзерботом.</p>\n"
+                + rich_button_row([("Назад", "nx:menu")])
+            )
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=html)
+            return
+
+        await answer()
+
+    async def bot_watcher(self, message: BotInlineMessage):
+        uid = getattr(message, "sender_id", None) or getattr(
+            getattr(message, "from_user", None), "id", None
+        )
+        text = (getattr(message, "text", "") or getattr(message, "raw_text", "") or "").strip()
+
+        if not self._bot_allowed(uid):
+            if text.startswith(("/start", "/menu", "/settings")):
+                with contextlib.suppress(Exception):
+                    await self.inline.bot.send_message(
+                        message.chat_id,
+                        "Доступ к настройкам юзербота есть только у владельца и его овнеров.",
+                    )
+            return
+
+        if text == "/profile":
+            if uid != self.client.tg_id:
+                return
+            await message.answer_photo(
+                "https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
+                caption=prepare_html_for_client(
+                    self._client,
+                    self.strings["profile_cmd"].format(
+                        prefix=utils.escape_html(self.get_prefix()),
+                        ram_usage=utils.get_ram_usage(),
+                        cpu_usage=utils.get_cpu_usage(),
+                        host=utils.get_named_platform(),
+                    ),
+                ),
+                reply_markup=self.inline.generate_markup(
+                    markup_obj=[
+                        [
+                            {
+                                "text": self.strings["btn_restart"],
+                                "callback": self.restart,
+                                "style": "primary",
+                                "args": (message,),
+                                "emoji_id": "5873204392429096339",
+                            }
+                        ],
+                        [
+                            {
+                                "text": self.strings["btn_reset_prefix"],
+                                "callback": self.reset_prefix,
+                                "style": "primary",
+                                "args": (message,),
+                                "emoji_id": "5870903672937911120",
+                            }
+                        ],
+                    ]
+                ),
+            )
+            return
+
+        if text.startswith(("/start", "/menu", "/settings")):
+            self._pending.pop(uid, None)
+            with contextlib.suppress(Exception):
+                html = (
+                    self._hub_html(uid)
+                    if self.get("onboarded")
+                    else self._onboarding_welcome(uid)
+                )
+                await self.inline.bot.send_rich_message(message.chat_id, html=html)
+            return
+
+        pending = self._pending.get(uid)
+        if pending:
+            if pending.get("kind") == "prefix":
+                await self._apply_prefix_text(message, uid, text)
+                return
+            if pending.get("kind") == "owner_add":
+                await self._apply_owner_add(message, uid, text)
+                return
+
+        cfg = self.lookup("HerokuConfigMod")
+        if cfg is not None and hasattr(cfg, "consume_bot_input"):
+            with contextlib.suppress(Exception):
+                if await cfg.consume_bot_input(message):
+                    return
 
     async def restart(self, call: InlineCall, message):
         await call.edit(self.strings["restart"])

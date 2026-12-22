@@ -14,6 +14,7 @@ import ast
 import contextlib
 import difflib
 import functools
+import inspect
 import logging
 import typing
 from math import ceil
@@ -22,9 +23,9 @@ from herokutl.tl.types import Message
 from herokutl.extensions import html
 
 from .. import loader, translations, utils
-from ..inline.types import InlineCall
+from ..inline.types import BotInlineCall, InlineCall
 from ..types import HerokuReplyMarkup
-from ..utils.design import rich_button
+from ..utils.design import decode_button_data, rich_button, rich_button_row
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,8 @@ class HerokuConfigMod(loader.Module):
                 validator=loader.validators.String(),
             ),
         )
+        self._bot_pending: dict[int, dict[str, typing.Any]] = {}
+        self._bot_tokens: dict[str, tuple[str, str, typing.Any]] = {}
 
     @staticmethod
     def prep_value(value: typing.Any) -> typing.Any:
@@ -1471,7 +1474,452 @@ class HerokuConfigMod(loader.Module):
 
         return f"<p>{self.strings['choose_core']}</p>\n{self._rich_buttons_html(rows)}"
 
+    def _bot_display_name(self, obj):
+        try:
+            if hasattr(obj, "strings") and callable(obj.strings):
+                return obj.strings("name")
+            return getattr(obj, "name", None) or obj.__class__.__name__
+        except Exception:
+            return obj.__class__.__name__
+
+    def _bot_obj_key(self, obj):
+        if isinstance(obj, loader.Library):
+            return getattr(obj, "name", obj.__class__.__name__)
+        return obj.__class__.__name__
+
+    def _bot_kind_of(self, obj):
+        if isinstance(obj, loader.Library):
+            return "lib"
+        return (
+            "core"
+            if getattr(obj, "__origin__", "").startswith("<core")
+            else "ext"
+        )
+
+    def _bot_lookup(self, key: str):
+        obj = self.lookup(key)
+        if obj:
+            return obj
+        return next(
+            (
+                mod
+                for mod in self.allmodules.modules
+                if mod.__class__.__name__.lower() == key.lower()
+            ),
+            None,
+        )
+
+    def _bot_config_objects(self, kind: str):
+        if kind == "lib":
+            return [
+                lib
+                for lib in self.allmodules.libraries
+                if hasattr(lib, "config") and lib.config
+            ]
+
+        items = []
+        for mod in self.allmodules.modules:
+            if not hasattr(mod, "config") or not mod.config:
+                continue
+            is_core = getattr(mod, "__origin__", "").startswith("<core")
+            if kind == "core" and not is_core:
+                continue
+            if kind == "ext" and is_core:
+                continue
+            items.append(mod)
+        items.sort(key=lambda m: self._bot_display_name(m).lower())
+        return items
+
+    def _bot_value_text(self, module, option: str, limit: int = 60) -> str:
+        try:
+            value = module.config[option]
+            text = utils.escape_html(str(value))
+        except Exception:
+            text = "?"
+        if len(text) > limit:
+            text = text[:limit] + "…"
+        return text
+
+    @staticmethod
+    def _bot_validator(module, option: str):
+        try:
+            return module.config._config[option].validator
+        except Exception:
+            return None
+
+    @staticmethod
+    def _bot_possible_values(module, option: str):
+        validator = HerokuConfigMod._bot_validator(module, option)
+        if not validator:
+            return []
+        try:
+            return list(validator.validate.keywords["possible_values"])
+        except Exception:
+            pass
+        for attr in ("possible_values", "values"):
+            try:
+                values = getattr(validator, attr, None)
+                if values is not None:
+                    return list(values)
+            except Exception:
+                continue
+        return []
+
+    def _bot_option_doc(self, module, option: str) -> str:
+        try:
+            return module.config.getdoc(option) or ""
+        except Exception:
+            return ""
+
+    def _bot_set_value(self, module, option: str, value):
+        try:
+            module.config[option] = value
+            return True, ""
+        except Exception as error:
+            return False, self._validation_error_text(error)
+
+    def bot_root_html(self) -> str:
+        rows = [[("Встроенные", "bc:list:core:0"), ("Внешние", "bc:list:ext:0")]]
+        if any(
+            hasattr(lib, "config") and lib.config
+            for lib in self.allmodules.libraries
+        ):
+            rows.append([("Библиотеки", "bc:list:lib:0")])
+        rows.append([("Назад", "nx:menu")])
+        return (
+            "<h1>Конфигурация</h1>"
+            f"<p>{self.strings['choose_core']}</p>\n"
+            + "\n".join(rich_button_row(row) for row in rows)
+        )
+
+    def bot_list_html(self, kind: str) -> str:
+        objects = self._bot_config_objects(kind)
+        parts = [
+            f"<h1>{ {'core': 'Встроенные модули', 'ext': 'Внешние модули', 'lib': 'Библиотеки'}.get(kind, 'Модули') }</h1>"
+        ]
+        if not objects:
+            parts.append("<p>В этом разделе нет модулей с настройками.</p>")
+        else:
+            buttons = [
+                (
+                    self._bot_display_name(obj),
+                    f"bc:mod:{kind}:{self._bot_obj_key(obj)}:0",
+                )
+                for obj in objects
+            ]
+            parts.append(
+                "\n".join(
+                    rich_button_row(buttons[i : i + 2])
+                    for i in range(0, len(buttons), 2)
+                )
+            )
+        parts.append(rich_button_row([("Назад", "bc:root")]))
+        return "\n".join(parts)
+
+    def bot_module_html(
+        self, kind: str, key: str, page: int = 0, notice: str = ""
+    ) -> str | None:
+        module = self._bot_lookup(key)
+        if module is None or not hasattr(module, "config"):
+            return None
+
+        try:
+            options = list(module.config.keys())
+        except Exception:
+            options = []
+
+        per_page = 8
+        pages = max(1, (len(options) + per_page - 1) // per_page)
+        page = min(max(int(page or 0), 0), pages - 1)
+        chunk = options[page * per_page : (page + 1) * per_page]
+
+        rows = [
+            [
+                (
+                    f"{option}: {self._bot_value_text(module, option, 40)}",
+                    f"bc:opt:{kind}:{key}:{option}:{page}",
+                )
+            ]
+            for option in chunk
+        ]
+
+        nav = []
+        if page > 0:
+            nav.append(("‹ Назад", f"bc:mod:{kind}:{key}:{page - 1}"))
+        if page < pages - 1:
+            nav.append(("Далее ›", f"bc:mod:{kind}:{key}:{page + 1}"))
+        nav.append(("К списку", f"bc:list:{kind}"))
+        rows.append(nav)
+
+        doc = inspect.getdoc(module) or ""
+        parts = [f"<h1>{utils.escape_html(self._bot_display_name(module))}</h1>"]
+        if doc:
+            parts.append(f"<blockquote>{utils.escape_html(doc)}</blockquote>")
+        if notice:
+            parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+        parts.append("<p>Выберите параметр:</p>")
+        parts.append("\n".join(rich_button_row(row) for row in rows))
+        return "\n".join(parts)
+
+    def bot_option_html(
+        self,
+        kind: str,
+        key: str,
+        option: str,
+        page: int = 0,
+        notice: str = "",
+    ) -> str | None:
+        module = self._bot_lookup(key)
+        if module is None:
+            return None
+        try:
+            if option not in module.config:
+                return None
+            current = module.config[option]
+            default = module.config.getdef(option)
+        except Exception:
+            return None
+
+        validator = self._bot_validator(module, option)
+        internal_id = getattr(validator, "internal_id", None)
+        doc = self._bot_option_doc(module, option)
+
+        parts = [
+            f"<h1>{utils.escape_html(option)}</h1>",
+            f"<p>Модуль: <b>{utils.escape_html(self._bot_display_name(module))}</b></p>",
+            "<blockquote>Текущее значение: "
+            f"<code>{utils.escape_html(str(current))}</code>\n"
+            "По умолчанию: "
+            f"<code>{utils.escape_html(str(default))}</code></blockquote>",
+        ]
+        if doc:
+            parts.append(f"<blockquote>{utils.escape_html(doc)}</blockquote>")
+        if notice:
+            parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+
+        rows = []
+        if internal_id == "Boolean":
+            new_value = not bool(current)
+            rows.append(
+                [
+                    (
+                        "Выключить" if current else "Включить",
+                        f"bc:setbool:{kind}:{key}:{option}:{page}:{1 if new_value else 0}",
+                    )
+                ]
+            )
+        elif internal_id in {"Choice", "MultiChoice"}:
+            possible = self._bot_possible_values(module, option)
+            buttons = []
+            for value in possible[:20]:
+                token = utils.rand(16)
+                self._bot_tokens[token] = (kind, key, option, value)
+                if internal_id == "MultiChoice":
+                    selected = isinstance(current, list) and value in current
+                    label = ("[x] " if selected else "[ ] ") + str(value)
+                else:
+                    label = ("• " if current == value else "  ") + str(value)
+                buttons.append((label[:60], f"bc:setchoice:{token}:{page}"))
+            for index in range(0, len(buttons), 2):
+                rows.append(buttons[index : index + 2])
+
+        if internal_id != "Boolean":
+            rows.append([("Изменить", f"bc:input:{kind}:{key}:{option}:{page}")])
+        if current != default:
+            rows.append([("Сбросить", f"bc:reset:{kind}:{key}:{option}:{page}")])
+        rows.append([("Назад", f"bc:mod:{kind}:{key}:{page}")])
+        parts.append("\n".join(rich_button_row(row) for row in rows))
+        return "\n".join(parts)
+
+    async def open_bot_config(self, call):
+        await call.edit(rich_message=self.bot_root_html())
+
+    @loader.callback_handler()
+    async def bot_config_callback(self, call: BotInlineCall):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if not data.startswith("bc:"):
+            return
+
+        uid = getattr(call, "sender_id", None) or getattr(
+            getattr(call, "from_user", None), "id", None
+        )
+        security = self._client.dispatcher.security
+        allowed = set(getattr(security, "_owner", []) or []) | {
+            self._client.tg_id
+        }
+        if uid not in allowed:
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    "Доступно только владельцу и овнерам", alert=True
+                )
+            return
+
+        parts = data.split(":")
+        action = parts[1] if len(parts) > 1 else ""
+
+        def as_int(value: str, default: int = 0) -> int:
+            return int(value) if value.isdigit() else default
+
+        with contextlib.suppress(Exception):
+            await call.answer()
+
+        html = None
+        if action == "root":
+            html = self.bot_root_html()
+        elif action == "list" and len(parts) >= 3:
+            html = self.bot_list_html(parts[2])
+        elif action == "mod" and len(parts) >= 5:
+            html = self.bot_module_html(parts[2], parts[3], as_int(parts[4]))
+        elif action == "opt" and len(parts) >= 6:
+            html = self.bot_option_html(
+                parts[2], parts[3], parts[4], as_int(parts[5])
+            )
+        elif action == "setbool" and len(parts) >= 7:
+            kind, key, option, page = (
+                parts[2],
+                parts[3],
+                parts[4],
+                as_int(parts[5]),
+            )
+            module = self._bot_lookup(key)
+            if module is not None:
+                ok, error = self._bot_set_value(module, option, bool(int(parts[6])))
+                html = self.bot_option_html(
+                    kind, key, option, page, "" if ok else error
+                )
+        elif action == "setchoice" and len(parts) >= 4:
+            token, page = parts[2], as_int(parts[3])
+            item = self._bot_tokens.get(token)
+            if item:
+                kind, key, option, value = item
+                module = self._bot_lookup(key)
+                if module is not None:
+                    validator = self._bot_validator(module, option)
+                    if getattr(validator, "internal_id", None) == "MultiChoice":
+                        current = module.config[option]
+                        selected = list(current) if isinstance(current, list) else []
+                        if value in selected:
+                            selected.remove(value)
+                        else:
+                            selected.append(value)
+                        value = selected
+                    ok, error = self._bot_set_value(module, option, value)
+                    html = self.bot_option_html(
+                        kind, key, option, page, "" if ok else error
+                    )
+        elif action == "reset" and len(parts) >= 6:
+            kind, key, option, page = (
+                parts[2],
+                parts[3],
+                parts[4],
+                as_int(parts[5]),
+            )
+            module = self._bot_lookup(key)
+            if module is not None:
+                try:
+                    module.config[option] = module.config.getdef(option)
+                    html = self.bot_option_html(
+                        kind,
+                        key,
+                        option,
+                        page,
+                        "Сброшено к значению по умолчанию",
+                    )
+                except Exception as error:
+                    html = self.bot_option_html(
+                        kind,
+                        key,
+                        option,
+                        page,
+                        self._validation_error_text(error),
+                    )
+        elif action == "input" and len(parts) >= 6:
+            kind, key, option, page = (
+                parts[2],
+                parts[3],
+                parts[4],
+                as_int(parts[5]),
+            )
+            self._bot_pending[uid] = {
+                "kind": kind,
+                "key": key,
+                "option": option,
+                "page": page,
+            }
+            html = self.bot_option_html(
+                kind,
+                key,
+                option,
+                page,
+                "Отправьте новое значение одним сообщением в этот чат.",
+            )
+        elif action == "cancel":
+            self._bot_pending.pop(uid, None)
+            with contextlib.suppress(Exception):
+                await call.edit(
+                    "<p>Ввод отменён. Напишите /start боту, чтобы открыть меню.</p>"
+                )
+            return
+
+        if html:
+            with contextlib.suppress(Exception):
+                await call.edit(rich_message=html)
+
+    async def consume_bot_input(self, message) -> bool:
+        uid = getattr(message, "sender_id", None)
+        pending = self._bot_pending.get(uid)
+        if not pending:
+            return False
+
+        text = (getattr(message, "text", "") or "").strip()
+        if not text:
+            return False
+
+        module = self._bot_lookup(pending["key"])
+        if module is None:
+            self._bot_pending.pop(uid, None)
+            return False
+
+        ok, error = self._bot_set_value(module, pending["option"], text)
+        if ok:
+            self._bot_pending.pop(uid, None)
+            html = self.bot_option_html(
+                pending["kind"],
+                pending["key"],
+                pending["option"],
+                pending.get("page", 0),
+                "Сохранено",
+            )
+        else:
+            html = self.bot_option_html(
+                pending["kind"],
+                pending["key"],
+                pending["option"],
+                pending.get("page", 0),
+                f"Ошибка: {error}. Отправьте значение ещё раз или /start.",
+            )
+
+        if html:
+            with contextlib.suppress(Exception):
+                await self.inline.bot.send_rich_message(
+                    message.chat_id, html=html
+                )
+        return True
+
     async def _open_standard_form(self, call, text: str, markup):
+        if isinstance(call, BotInlineCall):
+            try:
+                await call.edit(text, reply_markup=markup)
+                return
+            except Exception:
+                logger.debug(
+                    "Bot-panel in-place config edit failed, falling back",
+                    exc_info=True,
+                )
+
         chat_id = getattr(call, "chat_id", None) or self._client.tg_id
         with contextlib.suppress(Exception):
             await self._client.delete_messages(chat_id, call.message_id)
@@ -1484,6 +1932,10 @@ class HerokuConfigMod(loader.Module):
             await call.answer()
 
         if kind == "close":
+            if isinstance(call, BotInlineCall):
+                with contextlib.suppress(Exception):
+                    await self.inline.bot.delete_message(call.chat_id, call.message_id)
+                return
             chat_id = getattr(call, "chat_id", None) or self._client.tg_id
             with contextlib.suppress(Exception):
                 await self._client.delete_messages(chat_id, call.message_id)
@@ -1516,7 +1968,7 @@ class HerokuConfigMod(loader.Module):
                 )
                 if sent:
                     return sent
-            elif isinstance(call, InlineCall):
+            elif isinstance(call, (InlineCall, BotInlineCall)):
                 await call.edit(rich_message=html, reply_markup=[])
                 return
         except Exception:

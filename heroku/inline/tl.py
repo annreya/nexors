@@ -1,5 +1,9 @@
 import io
+import json
+import os
 import typing
+
+import aiohttp
 
 from herokutl import Button
 from herokutl.extensions import html as html_parser
@@ -23,9 +27,10 @@ from .._internal import normalize_rich_html
 
 
 class TelethonBot:
-    def __init__(self, client, owner_client=None):
+    def __init__(self, client, owner_client=None, token=None):
         self.client = client
         self.owner_client = owner_client
+        self.token = token
 
     def _owner_premium(self) -> bool:
         return bool(
@@ -291,6 +296,78 @@ class TelethonBot:
         )
         result = await self.client(request)
         return self.client._get_response_message(request, result, entity)
+
+    async def send_rich_document(
+        self,
+        chat_id,
+        document,
+        *,
+        html: str,
+        file_name: str | None = None,
+        media_id: str = "backup",
+        message_thread_id: int | None = None,
+        mime_type: str = "application/octet-stream",
+    ):
+        if not self.token:
+            raise RuntimeError("Bot API token is not configured")
+
+        data: bytes
+        if hasattr(document, "getvalue"):
+            data = document.getvalue()
+            file_name = file_name or getattr(document, "name", f"{media_id}.bin")
+        elif isinstance(document, (bytes, bytearray)):
+            data = bytes(document)
+            file_name = file_name or f"{media_id}.bin"
+        elif isinstance(document, (str, os.PathLike)) and os.path.isfile(
+            os.fspath(document)
+        ):
+            with open(document, "rb") as file:
+                data = file.read()
+            file_name = file_name or os.path.basename(os.fspath(document))
+        else:
+            raise TypeError(f"Unsupported document type: {type(document)!r}")
+
+        html = self._clean_text(html)
+        rich = {
+            "html": html,
+            "media": [
+                {
+                    "id": media_id,
+                    "media": {
+                        "type": "document",
+                        "media": f"attach://{media_id}",
+                    },
+                }
+            ],
+        }
+
+        form = aiohttp.FormData()
+        form.add_field("chat_id", str(chat_id))
+        form.add_field(
+            "rich_message",
+            json.dumps(rich, ensure_ascii=False),
+        )
+        form.add_field(
+            media_id,
+            data,
+            filename=file_name or f"{media_id}.bin",
+            content_type=mime_type,
+        )
+        if message_thread_id is not None:
+            form.add_field("message_thread_id", str(message_thread_id))
+
+        url = f"https://api.telegram.org/bot{self.token}/sendRichMessage"
+        timeout = aiohttp.ClientTimeout(total=90)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(url, data=form) as response:
+                payload = await response.json(content_type=None)
+
+        if not payload.get("ok"):
+            raise RuntimeError(
+                payload.get("description")
+                or "Bot API sendRichMessage failed"
+            )
+        return int((payload.get("result") or {}).get("message_id") or 0)
 
     async def edit_rich_message(
         self,

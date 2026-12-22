@@ -27,8 +27,13 @@ from herokutl.tl.types import (
 )
 
 from .other import _copy_tl
-from .entity import get_chat_id, FormattingEntity
-from .design import strip_emojis_html, sanitize_markup, is_premium_client
+from .entity import get_chat_id, FormattingEntity, escape_html
+from .design import (
+    strip_emojis_html,
+    sanitize_markup,
+    is_premium_client,
+    rich_button_row,
+)
 
 from ..inline.types import BotInlineCall, BotInlineMessage, InlineCall, InlineMessage
 from ..types import HerokuReplyMarkup, ListLike
@@ -771,4 +776,76 @@ def has_media(message: Message) -> bool:
     """
     return isinstance(
         message.media, (MessageMediaPhoto, MessageMediaDocument, MessageMediaWebPage)
+    )
+
+BOT_UI = {
+    "ru": {
+        "hub_desc": "Настройка юзербота. Текущий префикс: <code>{prefix}</code>",
+        "config": "Конфигурация",
+        "language": "Язык",
+        "prefix": "Префикс",
+        "backups": "Бэкапы",
+        "modules": "Модули",
+        "owners": "Овнеры",
+        "restart": "Перезагрузка",
+        "close": "Закрыть",
+        "back": "Назад",
+        "saved": "Сохранено",
+        "personal_prefix": "личный",
+        "global_prefix": "общий",
+    },
+    "en": {
+        "hub_desc": "Userbot settings. Current prefix: <code>{prefix}</code>",
+        "config": "Configuration",
+        "language": "Language",
+        "prefix": "Prefix",
+        "backups": "Backups",
+        "modules": "Modules",
+        "owners": "Owners",
+        "restart": "Restart",
+        "close": "Close",
+        "back": "Back",
+        "saved": "Saved",
+        "personal_prefix": "personal",
+        "global_prefix": "global",
+    },
+}
+
+
+def bot_ui(lang) -> dict:
+    return BOT_UI.get("en" if str(lang or "").lower().startswith("en") else "ru", BOT_UI["ru"])
+
+
+def bot_settings_root(prefix: str, lang: str = "ru", show_owners: bool = True) -> str:
+    t = bot_ui(lang)
+    rows = [
+        rich_button_row(
+            [
+                (t["config"], "nx:cfg"),
+                (t["language"], "nx:lang"),
+            ]
+        ),
+        rich_button_row(
+            [
+                (t["prefix"], "nx:prefix"),
+                (t["backups"], "nx:backup"),
+            ]
+        ),
+        rich_button_row(
+            [
+                (t["modules"], "nx:help"),
+                *([(t["owners"], "nx:owners")] if show_owners else []),
+            ]
+        ),
+        rich_button_row(
+            [
+                (t["restart"], "nx:restart"),
+                (t["close"], "nx:close"),
+            ]
+        ),
+    ]
+    return (
+        f"<h1>nexors</h1>\n"
+        f"<p>{t['hub_desc'].format(prefix=escape_html(prefix))}</p>\n"
+        + "\n".join(rows)
     )

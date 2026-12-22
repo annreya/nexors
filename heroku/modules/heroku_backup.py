@@ -27,6 +27,7 @@ from herokutl.tl.types import Message
 
 from .. import loader, utils
 from ..inline.types import BotInlineCall
+from ..utils.design import decode_button_data, rich_button_row
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,84 @@ class HerokuBackupMod(loader.Module):
 
     async def client_ready(self):
         self._content_channel_id = await utils.wait_for_content_channel(self._db)
+        period = self.get("period")
+        if isinstance(period, (int, float)) and 0 < period < 200:
+            # Older databases stored hours here; the rest of the module uses seconds.
+            self.set("period", int(period) * 3600)
+            self.set("last_backup", round(time.time()))
+
+    def _backup_chat_id(self) -> int:
+        return int(f"-100{self._content_channel_id}")
+
+    @staticmethod
+    def _backup_filename(kind: str) -> str:
+        stamp = datetime.datetime.now().strftime("%Y-%d-%m-%H-%M")
+        ext = {"all": "backup", "db": "json", "mods": "zip"}[kind]
+        prefixes = {"all": "nexors", "db": "nexors-db", "mods": "mods"}
+        return f"{prefixes[kind]}-{stamp}.{ext}"
+
+    def _backup_message_html(self, kind: str) -> str:
+        prefix = utils.escape_html(self.get_prefix())
+        if kind == "db":
+            intro = "Это ваша резервная копия базы."
+            command = f"{prefix}restoredb"
+        elif kind == "mods":
+            intro = "Это ваша резервная копия модулей."
+            command = f"{prefix}restoremods"
+        else:
+            intro = "Это ваша резервная копия базы и модулей."
+            command = f"{prefix}restoreall"
+        buttons = rich_button_row([("Восстановить", f"bkr:{kind}")])
+        return (
+            '<tg-document src="tg://document?id=backup"></tg-document>\n'
+            f"<blockquote expandable><b>{intro}</b> Не передавайте её никому, она содержит личную информацию. "
+            f'Чтобы восстановить её, используйте <pre><code class="language-nexors">{command}</code></pre> в ответ на этот файл.</blockquote>\n'
+            f"{buttons}"
+        )
+
+    async def _send_backup_document(
+        self, kind: str, archive, topic_id: int
+    ) -> int:
+        chat_id = self._backup_chat_id()
+        html = self._backup_message_html(kind)
+        archive.seek(0)
+        try:
+            return await self.inline.bot.send_rich_document(
+                chat_id,
+                archive,
+                html=html,
+                file_name=self._backup_filename(kind),
+                media_id="backup",
+                message_thread_id=topic_id,
+                mime_type="application/octet-stream",
+            )
+        except Exception:
+            logger.exception("Rich backup message failed, falling back to document")
+            archive.seek(0)
+            prefix = utils.escape_html(self.get_prefix())
+            if kind == "db":
+                caption = self.strings["backup_caption"].format(prefix=prefix)
+            elif kind == "mods":
+                caption = self.strings["modules_backup"].format(
+                    len(self.lookup("LoaderMod").get("loaded_modules", {})), prefix
+                )
+            else:
+                caption = self.strings["backupall_info"].format(prefix=prefix)
+            reply_markup = (
+                self.inline.generate_markup(
+                    [[{"text": self.strings["btn_restore"], "data": f"heroku/backupall/restore/confirm"}]]
+                )
+                if kind == "all"
+                else None
+            )
+            message = await self.inline.bot.send_document(
+                chat_id,
+                archive,
+                caption=caption,
+                reply_markup=reply_markup,
+                message_thread_id=topic_id,
+            )
+            return self._message_id(message)
 
     async def inline_ready(self):
         if not self.get("period"):
@@ -134,24 +213,38 @@ class HerokuBackupMod(loader.Module):
             ),
         )
 
-    @loader.loop(interval=1, autostart=True)
+    @loader.loop(interval=30, autostart=True)
     async def handler(self):
         try:
-            if self.get("period") == "disabled":
+            period = self.get("period")
+            if period == "disabled":
                 raise loader.StopLoop
 
-            if not self.get("period"):
-                await asyncio.sleep(3)
+            if not period:
                 return
 
-            if not self.get("last_backup"):
-                self.set("last_backup", round(time.time()))
-                await asyncio.sleep(self.get("period"))
+            if isinstance(period, (int, float)) and 0 < period < 200:
+                # Legacy value stored in hours; convert to seconds.
+                period = int(period) * 3600
+                self.set("period", period)
+
+            try:
+                period = float(period)
+            except (TypeError, ValueError):
+                logger.error("Invalid backup period value: %r", period)
                 return
 
-            await asyncio.sleep(
-                self.get("last_backup") + self.get("period") - time.time()
-            )
+            if period <= 0:
+                return
+
+            last_backup = self.get("last_backup")
+            now = time.time()
+            if not last_backup:
+                self.set("last_backup", round(now))
+                return
+
+            if now - float(last_backup) < period:
+                return
 
             db = io.BytesIO(
                 orjson.dumps(
@@ -183,43 +276,151 @@ class HerokuBackupMod(loader.Module):
                 z.writestr("db.json", db.getvalue())
                 z.writestr("mods.zip", mods.getvalue())
 
-            archive.name = f"backup-{datetime.datetime.now():%d-%m-%Y-%H-%M}.backup"
+            archive.name = self._backup_filename("all")
 
             backup_topic_id = await utils.get_topic_id(self._db, "Backups")
             if not backup_topic_id:
                 logger.error("Backups topic not found in database")
+                self.set("last_backup", round(time.time()))
                 return
 
             await self._assert_backup_destination()
-            await self.inline.bot.send_document(
-                int(f"-100{self._content_channel_id}"),
-                archive,
-                reply_markup=self.inline.generate_markup(
-                    [
-                        [
-                            {
-                                "text": self.strings["btn_restore"],
-                                "data": "heroku/backupall/restore/confirm",
-                            }
-                        ]
-                    ]
-                ),
-                message_thread_id=backup_topic_id,
-            )
-
+            await self._send_backup_document("all", archive, backup_topic_id)
             self.set("last_backup", round(time.time()))
         except loader.StopLoop:
             raise
         except Exception:
             logger.exception("nexorsBackup failed")
-            await asyncio.sleep(60)
+            self.set("last_backup", round(time.time()))
+
+    async def _download_channel_message_bytes(self, call) -> bytes:
+        chat_id = getattr(call, "chat_id", None)
+        if not chat_id or int(chat_id) > 0:
+            chat_id = self._backup_chat_id()
+        message_id = getattr(call, "message_id", None) or getattr(
+            getattr(call, "message", None), "message_id", None
+        )
+        messages = await self._client.get_messages(chat_id, ids=[message_id])
+        message = messages[0] if messages else None
+        if message is None or not getattr(message, "media", None):
+            raise RuntimeError("Файл резервной копии не найден")
+        data = await message.download_media(bytes)
+        if not data:
+            raise RuntimeError("Пустой файл резервной копии")
+        return data
+
+    async def _restore_from_button(self, call: BotInlineCall, kind: str):
+        try:
+            raw = await self._download_channel_message_bytes(call)
+        except Exception as error:
+            logger.exception("Failed to download backup document")
+            with contextlib.suppress(Exception):
+                await call.answer(f"Не удалось скачать файл: {error}", alert=True)
+            return
+
+        try:
+            if kind == "db":
+                db_data = orjson.loads(raw)
+                if not isinstance(db_data, dict):
+                    raise RuntimeError("Некорректный файл базы")
+                with contextlib.suppress(KeyError):
+                    db_data["heroku.inline"].pop("bot_token")
+                if not self._db.process_db_autofix(db_data):
+                    raise RuntimeError("Повреждённая база данных")
+                self._db.clear()
+                self._db.update(**db_data)
+                self._db.save()
+                with contextlib.suppress(Exception):
+                    await call.answer("База восстановлена, перезапуск...")
+                await self.invoke("restart", "-f", peer=call.chat_id)
+                return
+
+            if kind == "mods":
+                mods_quantity = 0
+                with zipfile.ZipFile(io.BytesIO(raw)) as modzip:
+                    if "db_mods.json" in modzip.namelist():
+                        with modzip.open("db_mods.json", "r") as modules:
+                            db_mods = orjson.loads(modules.read().decode())
+                            if isinstance(db_mods, dict):
+                                self.lookup("LoaderMod").set(
+                                    "loaded_modules", db_mods
+                                )
+                    for name in modzip.namelist():
+                        if name == "db_mods.json" or not Path(name).name.endswith(
+                            ".py"
+                        ):
+                            continue
+                        path = loader.LOADED_MODULES_PATH / Path(name).name
+                        with modzip.open(name, "r") as module:
+                            path.write_bytes(module.read())
+                        mods_quantity += 1
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        f"Модули восстановлены: {mods_quantity}, перезапуск..."
+                    )
+                await self.invoke("restart", "-f", peer=call.chat_id)
+                return
+
+            if kind == "all":
+                with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                    with zf.open("db.json") as f:
+                        db_data = orjson.loads(f.read().decode())
+                    with contextlib.suppress(KeyError):
+                        db_data["heroku.inline"].pop("bot_token")
+                    if not self._db.process_db_autofix(db_data):
+                        raise RuntimeError("Повреждённая база данных")
+                    self._db.clear()
+                    self._db.update(**db_data)
+                    self._db.save()
+                    with zf.open("mods.zip") as modzip_bytes:
+                        with zipfile.ZipFile(
+                            io.BytesIO(modzip_bytes.read())
+                        ) as modzip:
+                            if "db_mods.json" in modzip.namelist():
+                                with modzip.open("db_mods.json", "r") as modules:
+                                    db_mods = orjson.loads(modules.read().decode())
+                                    if isinstance(db_mods, dict):
+                                        self.lookup("LoaderMod").set(
+                                            "loaded_modules", db_mods
+                                        )
+                            for name in modzip.namelist():
+                                if (
+                                    name == "db_mods.json"
+                                    or not Path(name).name.endswith(".py")
+                                ):
+                                    continue
+                                path = loader.LOADED_MODULES_PATH / Path(name).name
+                                with modzip.open(name, "r") as module:
+                                    path.write_bytes(module.read())
+                with contextlib.suppress(Exception):
+                    await call.answer("Резервная копия восстановлена, перезапуск...")
+                await self.invoke("restart", "-f", peer=call.chat_id)
+                return
+        except Exception as error:
+            logger.exception("Restore from backup button failed (%s)", kind)
+            with contextlib.suppress(Exception):
+                await call.answer(f"Ошибка восстановления: {error}", alert=True)
 
     @loader.callback_handler()
     async def restore(self, call: BotInlineCall):
-        if not call.data.startswith("heroku/backupall/restore"):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if data.startswith("bkr:"):
+            kind = data.split(":", 1)[1].strip()
+            if kind not in {"all", "db", "mods"}:
+                return
+            with contextlib.suppress(Exception):
+                await call.answer()
+            await self._restore_from_button(call, kind)
             return
 
-        if call.data == "heroku/backupall/restore/confirm":
+        call_data = data
+        if not call_data.startswith("heroku/backupall/restore"):
+            return
+
+        if call_data == "heroku/backupall/restore/confirm":
             await utils.answer(
                 call,
                 self.strings["restore_confirm"],
@@ -236,7 +437,7 @@ class HerokuBackupMod(loader.Module):
             )
             return
 
-        if call.data == "heroku/backupall/restore/cancel":
+        if call_data == "heroku/backupall/restore/cancel":
             await utils.answer(
                 call,
                 self.strings["backupall_info"].format(
@@ -251,11 +452,7 @@ class HerokuBackupMod(loader.Module):
 
         db_restored = False
         try:
-            file = await (
-                await self._client.get_messages(
-                    self._content_channel_id, ids=[call.message.message_id]
-                )
-            )[0].download_media(bytes)
+            file = await self._download_channel_message_bytes(call)
 
             zipfile_bytes = io.BytesIO(file)
             with zipfile.ZipFile(zipfile_bytes) as zf:
@@ -278,7 +475,9 @@ class HerokuBackupMod(loader.Module):
                         with modzip.open("db_mods.json", "r") as modules:
                             db_mods = orjson.loads(modules.read().decode())
                             if isinstance(db_mods, dict):
-                                self.lookup("LoaderMod").set("loaded_modules", db_mods)
+                                self.lookup("LoaderMod").set(
+                                    "loaded_modules", db_mods
+                                )
 
                         for name in modzip.namelist():
                             if name == "db_mods.json" or not Path(name).name.endswith(
@@ -290,22 +489,22 @@ class HerokuBackupMod(loader.Module):
                             with modzip.open(name, "r") as module:
                                 path.write_bytes(module.read())
 
-            await self.inline.bot(
-                call.answer(self.strings["all_restored_bot"], show_alert=True)
-            )
-            await self.invoke("restart", "-f", peer=call.message.chat.id)
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self.strings["all_restored_bot"], alert=True
+                )
+            await self.invoke("restart", "-f", peer=call.chat_id)
         except Exception:
             logger.exception("Restore from backupall failed")
-            await self.inline.bot(
-                call.answer(
+            with contextlib.suppress(Exception):
+                await call.answer(
                     self.strings["restore_partial_bot"].format(
                         prefix=self.get_prefix()
                     )
                     if db_restored
                     else self.strings["restore_failed_bot"],
-                    show_alert=True,
+                    alert=True,
                 )
-            )
 
     def _convert(self, backup):
         fixed = re.sub(r"(hikka\.)(\S+\":)", lambda m: "heroku." + m.group(2), backup)
@@ -366,19 +565,12 @@ class HerokuBackupMod(loader.Module):
             await utils.answer(message, self.strings["unsafe_channel"])
             return
 
-        backup_msg = await self.inline.bot.send_document(
-            int(f"-100{self._content_channel_id}"),
-            txt,
-            caption=self.strings["backup_caption"].format(
-                prefix=utils.escape_html(self.get_prefix())
-            ),
-            message_thread_id=backup_topic_id,
-        )
+        backup_id = await self._send_backup_document("db", txt, backup_topic_id)
 
         await utils.answer(
             message,
             self.strings["backup_sent"].format(
-                f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/{self._message_id(backup_msg)}"
+                f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/{backup_id}"
             ),
         )
 
@@ -490,20 +682,14 @@ class HerokuBackupMod(loader.Module):
             await utils.answer(message, self.strings["unsafe_channel"])
             return
 
-        backup_msg = await self.inline.bot.send_document(
-            int(f"-100{self._content_channel_id}"),
-            archive,
-            caption=self.strings["modules_backup"].format(
-                mods_quantity,
-                utils.escape_html(self.get_prefix()),
-            ),
-            message_thread_id=backup_topic_id,
+        backup_id = await self._send_backup_document(
+            "mods", archive, backup_topic_id
         )
 
         await utils.answer(
             message,
             self.strings["backup_sent"].format(
-                f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/{self._message_id(backup_msg)}"
+                f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/{backup_id}"
             ),
         )
 
@@ -623,29 +809,12 @@ class HerokuBackupMod(loader.Module):
             await utils.answer(message, self.strings["unsafe_channel"])
             return
 
-        backup_msg = await self.inline.bot.send_document(
-            int(f"-100{self._content_channel_id}"),
-            archive,
-            caption=self.strings["backupall_info"].format(
-                prefix=utils.escape_html(self.get_prefix()),
-            ),
-            reply_markup=self.inline.generate_markup(
-                [
-                    [
-                        {
-                            "text": self.strings["btn_restore"],
-                            "data": "heroku/backupall/restore/confirm",
-                        },
-                    ],
-                ],
-            ),
-            message_thread_id=backup_topic_id,
-        )
+        backup_id = await self._send_backup_document("all", archive, backup_topic_id)
 
         await utils.answer(
             message,
             self.strings["backupall_sent"].format(
-                f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/{self._message_id(backup_msg)}"
+                f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/{backup_id}"
             ),
         )
 

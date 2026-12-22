@@ -598,6 +598,21 @@ help:
   ui_disabled: "Выключен"
   ui_status: "Статус"
   ui_back: "Назад"
+  ui_file: "Файл модуля"
+  ui_unload: "Удалить модуль"
+  ui_disable: "Выключить"
+  ui_enable: "Включить"
+  ui_file_caption: "Файл модуля <b>{}</b>"
+  toast_file_sent: "Файл отправлен"
+  toast_file_missing: "Файл модуля не найден"
+  toast_file_failed: "Не удалось отправить файл"
+  toast_core_locked: "Основные модули нельзя выключать"
+  toast_core_unload: "Основные модули нельзя удалить"
+  toast_enabled: "Модуль включён"
+  toast_disabled: "Модуль выключен"
+  toast_unloaded: "Модуль удалён"
+  toast_unload_failed: "Не удалось удалить модуль"
+  toast_module_missing: "Модуль не найден"
 
   name: Help
 heroku_info:

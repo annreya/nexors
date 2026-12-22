@@ -14,13 +14,15 @@ import contextlib
 import difflib
 import inspect
 import logging
+import os
 import re
+from pathlib import Path
 
 from herokutl.tl.types import Message
 
 from .. import loader, main, utils
 from ..inline.types import BotInlineCall, InlineCall
-from ..utils.design import decode_button_data, rich_button
+from ..utils.design import decode_button_data, rich_button, rich_button_row
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +122,7 @@ class Help(loader.Module):
 
         items = [f"<code>{utils.escape_html(name)}</code>" for name in commands]
         total = sum(len(name) + 5 for name in commands)
-        body = "<br>".join(items)
+        body = " · ".join(items)
         if len(items) > 8 or total > 150:
             return f"<blockquote expandable>{body}</blockquote>"
         return f"<blockquote>{body}</blockquote>"
@@ -333,8 +335,89 @@ class Help(loader.Module):
         if module.__origin__.startswith("<core"):
             parts.append(f"<p>{self._text('core_notice')}</p>")
 
-        parts.append(self._panel_button(self._text("ui_back", "Назад"), "home", "0", filter_))
+        class_name = module.__class__.__name__
+        toggle_label = (
+            self._text("ui_enable", "Включить")
+            if class_name in disabled
+            else self._text("ui_disable", "Выключить")
+        )
+        parts.append(
+            rich_button_row(
+                [
+                    (
+                        self._text("ui_file", "Файл"),
+                        f"nh:file:{class_name}:{filter_}",
+                    ),
+                    (toggle_label, f"nh:toggle:{class_name}:{filter_}"),
+                ]
+            )
+        )
+        parts.append(
+            rich_button_row(
+                [
+                    (
+                        self._text("ui_unload", "Удалить"),
+                        f"nh:unload:{class_name}:{filter_}",
+                    ),
+                    (
+                        self._text("ui_back", "Назад"),
+                        f"nh:home:0:{filter_}",
+                    ),
+                ]
+            )
+        )
         return "\n".join(parts)
+
+    def _module_file_path(self, module):
+        class_name = module.__class__.__name__
+        module_name = getattr(module.__class__, "__module__", "")
+        if getattr(module, "__origin__", "").startswith("<core"):
+            short = module_name.rsplit(".", 1)[-1]
+            path = Path(loader.__file__).parent / "modules" / f"{short}.py"
+            return path if path.is_file() else None
+
+        for candidate in (
+            Path(loader.LOADED_MODULES_DIR) / f"{class_name}_{self.tg_id}.py",
+            Path(getattr(module, "__file__", "") or ""),
+        ):
+            if str(candidate) not in {"", "."} and candidate.is_file():
+                return candidate
+
+        short = module_name.rsplit(".", 1)[-1]
+        if short:
+            for entry in os.scandir(loader.LOADED_MODULES_DIR):
+                if entry.is_file() and entry.name.startswith(f"{short}_") and entry.name.endswith(".py"):
+                    return Path(entry.path)
+        return None
+
+    async def _send_module_file(self, call, module):
+        path = self._module_file_path(module)
+        if path is None:
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_file_missing", "Файл модуля не найден"),
+                    alert=True,
+                )
+            return
+
+        caption = self._text(
+            "ui_file_caption", "Файл модуля <b>{}</b>"
+        ).format(utils.escape_html(self._display_name(module)))
+        try:
+            await self.inline.bot.send_document(
+                call.chat_id,
+                str(path),
+                caption=caption,
+            )
+            with contextlib.suppress(Exception):
+                await call.answer(self._text("toast_file_sent", "Файл отправлен"))
+        except Exception:
+            logger.exception("Failed to send module file %s", path)
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_file_failed", "Не удалось отправить файл"),
+                    alert=True,
+                )
 
     def _get_prefix(self, message=None) -> str:
         try:
@@ -536,30 +619,152 @@ class Help(loader.Module):
         filter_ = parts[3] if len(parts) >= 4 else ""
 
         ctx = self._callback_message(call)
-        with contextlib.suppress(Exception):
-            await call.answer()
 
-        if action == "home":
-            force = "f" in filter_
-            only_core = "c" in filter_
-            only_loaded = "l" in filter_
-            html, _ = await self._build_help_html(ctx, force, only_core, only_loaded, filter_)
-            with contextlib.suppress(Exception):
-                await self._show_panel(call, html)
-            return
-
-        if action == "mod":
+        def find_module(key: str):
             module = self.lookup(key)
             if module is None:
                 module = next(
-                    (m for m in self.allmodules.modules if m.__class__.__name__.lower() == key.lower()),
+                    (
+                        m
+                        for m in self.allmodules.modules
+                        if m.__class__.__name__.lower() == key.lower()
+                    ),
                     None,
                 )
+            return module
+
+        async def rebuild_home():
+            force = "f" in filter_
+            only_core = "c" in filter_
+            only_loaded = "l" in filter_
+            html, _ = await self._build_help_html(
+                ctx, force, only_core, only_loaded, filter_
+            )
+            with contextlib.suppress(Exception):
+                await self._show_panel(call, html)
+
+        if action == "home":
+            with contextlib.suppress(Exception):
+                await call.answer()
+            await rebuild_home()
+            return
+
+        if action == "mod":
+            with contextlib.suppress(Exception):
+                await call.answer()
+            module = find_module(key)
             if module is None:
+                await rebuild_home()
                 return
             html = await self._build_module_html(ctx, module, True, filter_)
             with contextlib.suppress(Exception):
                 await self._show_panel(call, html)
+            return
+
+        module = find_module(key)
+        if module is None:
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_module_missing", "Модуль не найден"),
+                    alert=True,
+                )
+            await rebuild_home()
+            return
+
+        is_core = getattr(module, "__origin__", "").startswith("<core")
+
+        if action == "file":
+            await self._send_module_file(call, module)
+            return
+
+        if action == "toggle":
+            if is_core:
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        self._text(
+                            "toast_core_locked",
+                            "Основные модули нельзя выключать",
+                        ),
+                        alert=True,
+                    )
+                return
+
+            class_name = module.__class__.__name__
+            disabled = self._db.get(main.__name__, "disabled_modules", [])
+            if class_name in disabled:
+                disabled = [name for name in disabled if name != class_name]
+                self._db.set(main.__name__, "disabled_modules", disabled)
+                enabled = True
+                with contextlib.suppress(Exception):
+                    self.allmodules.register_commands(module)
+                    self.allmodules.register_watchers(module)
+                    self.allmodules.register_raw_handlers(module)
+                    self.allmodules.register_inline_stuff(module)
+            else:
+                disabled = [*disabled, class_name]
+                self._db.set(main.__name__, "disabled_modules", disabled)
+                enabled = False
+                with contextlib.suppress(Exception):
+                    self.allmodules.unregister_commands(module, "disable")
+                    self.allmodules.unregister_watchers(module, "disable")
+                    self.allmodules.unregister_raw_handlers(module, "disable")
+                    self.allmodules.unregister_inline_stuff(module, "disable")
+
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_enabled", "Модуль включён")
+                    if enabled
+                    else self._text("toast_disabled", "Модуль выключен")
+                )
+            html = await self._build_module_html(ctx, module, True, filter_)
+            with contextlib.suppress(Exception):
+                await self._show_panel(call, html)
+            return
+
+        if action == "unload":
+            if is_core:
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        self._text(
+                            "toast_core_unload", "Основные модули нельзя удалить"
+                        ),
+                        alert=True,
+                    )
+                return
+
+            loader_mod = self.lookup("LoaderMod")
+            if loader_mod is None:
+                loader_mod = next(
+                    (
+                        m
+                        for m in self.allmodules.modules
+                        if m.__class__.__name__ == "LoaderMod"
+                    ),
+                    None,
+                )
+            if loader_mod is None:
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        self._text("toast_unload_failed", "Не удалось удалить модуль"),
+                        alert=True,
+                    )
+                return
+
+            try:
+                await loader_mod.unload_module(key)
+            except Exception:
+                logger.exception("Failed to unload module %s from help", key)
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        self._text("toast_unload_failed", "Не удалось удалить модуль"),
+                        alert=True,
+                    )
+                return
+
+            with contextlib.suppress(Exception):
+                await call.answer(self._text("toast_unloaded", "Модуль удалён"))
+            await rebuild_home()
+            return
 
     @loader.command(
         ru_doc="| Ссылка на чат помощи",
