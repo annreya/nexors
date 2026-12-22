@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -179,13 +177,59 @@ class InlineStuff(loader.Module):
             bot_commands=self._bot_commands_enabled(),
         )
 
+    def _bot_modules(self) -> list[str]:
+        modules = self.get("bot_modules", [])
+        return [str(name) for name in modules] if isinstance(modules, list) else []
+
+    def _bot_module_enabled(self, module) -> bool:
+        if module is None:
+            return False
+        name = (
+            module
+            if isinstance(module, str)
+            else getattr(getattr(module, "__class__", None), "__name__", "")
+        )
+        return name in self._bot_modules()
+
+    def _bot_module_title(self, class_name: str) -> str:
+        module = self.lookup(class_name)
+        if module:
+            try:
+                return str(module.strings("name"))
+            except Exception:
+                try:
+                    return str(module.strings["name"])
+                except Exception:
+                    pass
+        return class_name
+
+    def _toggle_bot_module(self, module) -> bool:
+        name = (
+            module
+            if isinstance(module, str)
+            else getattr(getattr(module, "__class__", None), "__name__", "")
+        )
+        modules = self._bot_modules()
+        if name in modules:
+            modules.remove(name)
+            enabled = False
+        else:
+            modules.append(name)
+            enabled = True
+        self.set("bot_modules", modules)
+        return enabled
+
     def _bot_commands_enabled(self) -> bool:
-        return bool(self.get("bot_commands", False))
+        return bool(self._bot_modules())
 
     def _bot_panel(self, uid: int, notice: str = "") -> str:
         en = self._bot_lang(uid) == "en"
-        enabled = self._bot_commands_enabled()
         username = self.inline.bot_username or ""
+        modules = self._bot_modules()
+        listing = ", ".join(
+            f"<code>{utils.escape_html(self._bot_module_title(name))}</code>"
+            for name in modules
+        )
         if en:
             title = "Bot"
             status = (
@@ -194,12 +238,16 @@ class InlineStuff(loader.Module):
                 else "Bot is not connected"
             )
             mode = (
-                "Commands in chats/channels with the bot are handled by the bot"
-                if enabled
-                else "Commands are handled by the userbot"
+                f"Bot output enabled for modules: {listing}"
+                if listing
+                else "Bot output is disabled for all modules"
             )
-            hint = "In private chats commands are always handled by the userbot."
-            toggle = "Disable bot commands" if enabled else "Enable bot commands"
+            hint = (
+                "Toggle per module: <code>.usebot &lt;module&gt;</code> or the button "
+                "in the module card in <code>.help</code>. In chats with the bot, "
+                "command output is sent by the bot while processes still run via the "
+                "userbot. Private chats always use the userbot."
+            )
             back = "Back"
         else:
             title = "Бот"
@@ -209,15 +257,15 @@ class InlineStuff(loader.Module):
                 else "Бот не подключён"
             )
             mode = (
-                "В чатах и каналах, где есть бот, команды выполняет бот"
-                if enabled
-                else "Команды выполняет юзербот"
+                f"Вывод через бота включён для модулей: {listing}"
+                if listing
+                else "Вывод через бота выключен для всех модулей"
             )
-            hint = "В личных чатах команды всегда выполняет юзербот."
-            toggle = (
-                "Выключить команды через бота"
-                if enabled
-                else "Включить команды через бота"
+            hint = (
+                "Переключение по модулям: <code>.usebot &lt;модуль&gt;</code> или кнопкой "
+                "в карточке модуля в <code>.help</code>. В чатах с ботом вывод команд "
+                "отправляет бот, а сами процессы идут через юзербот. В личных чатах "
+                "команды всегда выполняет юзербот."
             )
             back = "Назад"
         parts = [
@@ -226,11 +274,7 @@ class InlineStuff(loader.Module):
         ]
         if notice:
             parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
-        rows = [
-            rich_button_row([(toggle, "nx:bot:toggle")]),
-            rich_button_row([(back, "nx:menu")]),
-        ]
-        parts.extend(rows)
+        parts.append(rich_button_row([(back, "nx:menu")]))
         return "\n".join(parts)
 
     async def _execute_bot_command(
@@ -265,6 +309,8 @@ class InlineStuff(loader.Module):
             return None
         txt, handler = self.allmodules.dispatch(cmd)
         if not handler:
+            return None
+        if not self._bot_module_enabled(getattr(handler, "__self__", None)):
             return None
         rest = body[len(first):]
         capture = _BotCaptureClient(self._client)
@@ -335,7 +381,9 @@ class InlineStuff(loader.Module):
                 ("English", f"nx:lang:set:en{suffix}"),
             ]
         ]
-        if not onboarding:
+        if onboarding:
+            rows.append([(back_label, "nx:onb:welcome")])
+        else:
             rows.append([(back_label, "nx:menu")])
         return (
             f"<h1>{title}</h1><p>{desc}</p>\n"
@@ -420,7 +468,9 @@ class InlineStuff(loader.Module):
         if notice:
             parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
         rows = [labels, [week], [off]]
-        if not onboarding:
+        if onboarding:
+            rows.append([(back, "nx:onb:lang")])
+        else:
             rows.append([(back, "nx:menu")])
         parts.append("\n".join(rich_button_row(row) for row in rows))
         return "\n".join(parts)
@@ -674,7 +724,7 @@ class InlineStuff(loader.Module):
                 html = (
                     "<h1>Свой префикс</h1><p>Отправьте новый префикс одним сообщением "
                     "(один символ, например <code>.</code>).</p>\n"
-                    + rich_button_row([("Отмена", "nx:menu")])
+                    + rich_button_row([("Назад", "nx:menu")])
                 )
                 with contextlib.suppress(Exception):
                     await call.edit(rich_message=html)
@@ -745,7 +795,9 @@ class InlineStuff(loader.Module):
                 return
             with contextlib.suppress(Exception):
                 ctx = help_mod._callback_message(call)
-                html, _ = await help_mod._build_help_html(ctx, False, False, False, "")
+                html, _ = await help_mod._build_help_html(
+                    ctx, False, False, False, "", bot_back=True
+                )
                 await call.edit(rich_message=html)
             return
 
@@ -759,7 +811,7 @@ class InlineStuff(loader.Module):
                 await answer()
                 html = (
                     "<h1>Добавить овнера</h1><p>Отправьте ID или @юзернейм пользователя одним сообщением.</p>\n"
-                    + rich_button_row([("Отмена", "nx:menu")])
+                    + rich_button_row([("Назад", "nx:menu")])
                 )
                 with contextlib.suppress(Exception):
                     await call.edit(rich_message=html)
@@ -778,14 +830,6 @@ class InlineStuff(loader.Module):
             return
 
         if action == "bot":
-            sub = parts[2] if len(parts) > 2 else ""
-            if sub == "toggle":
-                enabled = not self._bot_commands_enabled()
-                self.set("bot_commands", enabled)
-                await answer("Сохранено" if self._bot_lang(uid) != "en" else "Saved")
-                with contextlib.suppress(Exception):
-                    await call.edit(rich_message=self._bot_panel(uid))
-                return
             await answer()
             with contextlib.suppress(Exception):
                 await call.edit(rich_message=self._bot_panel(uid))
@@ -821,7 +865,7 @@ class InlineStuff(loader.Module):
 
         is_private_chat = not str(message.chat_id).startswith("-")
         if not is_private_chat:
-            if self._bot_commands_enabled():
+            if self._bot_modules():
                 html = await self._execute_bot_command(
                     text, uid, message.chat_id
                 )

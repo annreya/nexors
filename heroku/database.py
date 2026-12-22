@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -195,9 +193,6 @@ class Database(dict):
 
         try:
             db = self._db_file.read_text()
-            if re.search(r'"(hikka\.)(\S+\":)', db):
-                logging.warning("Converting db after update")
-                db = re.sub(r"(hikka\.)(\S+\":)", lambda m: "heroku." + m.group(2), db)
             if re.search(r'"(legacy\.)(\S+\":)', db):
                 logging.warning("Converting db after update")
                 db = re.sub(r"(legacy\.)(\S+\":)", lambda m: "heroku." + m.group(2), db)

@@ -1,8 +1,6 @@
 """Inline buttons, galleries and other Telethon bot stuff"""
 
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -330,7 +328,6 @@ class InlineManager(
             telegram_id = bot_me.id
             self._bot_client._tg_id = telegram_id
             self._bot_client.tg_id = telegram_id
-            self._bot_client.hikka_me = bot_me
             self._bot_client.heroku_me = bot_me
             self.bot_username = next((username for username in (bot_me.username, *(x.username for x in bot_me.usernames or () if x.active)) if username), None)
             self.bot_id = bot_me.id

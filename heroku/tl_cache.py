@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -169,7 +167,6 @@ class CustomTelegramClient(TelegramClient):
         self.tg_id: int
         self._tg_id: int
         self.heroku_me: "User"
-        self.hikka_me: "User"
         self.heroku_db: "Database"
         self.loader: "Modules"
         self.heroku_inline: "InlineManager"
@@ -344,6 +341,7 @@ class CustomTelegramClient(TelegramClient):
         request = functions.messages.EditMessageRequest(
             peer=input_entity,
             id=tl_utils.get_message_id(message),
+            message=self._rich_fallback_text(html, markdown, rich_message),
             no_webpage=True,
             reply_markup=self.build_reply_markup(buttons),
             rich_message=rich_input,

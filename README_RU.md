@@ -157,21 +157,6 @@ sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv
 > Вуаля! Вы установили nexors на UserLAnd.
 </details>
 
-### Официальные хосты
-<details>
-<summary><b>🌘 HikkaHost</b></summary>
-  
- 1. Перейдите в [@hikkahost_bot](https://.me/hikkahost_bot)
-2. Нажмите "Установить"
-3. Выберите "🪐 nexors"
-И продолжайте установку.
-
-> **После этого вы получите ссылку, откройте ее и войдите в свою учетную запись.**
-
-</details>
-
-
-
 ## Дополнительные функции
 
 <details>
@@ -196,7 +181,7 @@ sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv
 | 🎨 Улучшения UI/UX | Современный интерфейс и пользовательский опыт |
 | 📦 Основные модули | Улучшенный и новый основной функционал |
 | ⏱️ Быстрое исправление ошибок | Более быстрое решение, чем у FTG/GeekTG |
-| 🔄 Обратная совместимость | Работает с модулями FTG, GeekTG и Hikka |
+| 🔄 Обратная совместимость | Работает с модулями FTG и GeekTG |
 | ▶️ Инлайн-элементы | Поддержка форм, галерей и списков |
 
 ---
@@ -219,7 +204,8 @@ sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv
 
 ## 💬 Поддержка
 
-[![Поддержка Telegram](https://img.shields.io/badge/Telegram-Support_Group-2594cb?logo=telegram)](https://t.me/heroku_talks)
+[![Telegram Канал](https://img.shields.io/badge/Telegram-Channel-2594cb?logo=telegram)](https://t.me/nexors)
+[![Поддержка Telegram](https://img.shields.io/badge/Telegram-Support_Chat-2594cb?logo=telegram)](https://t.me/nexorschat)
 
 ---
 
@@ -240,5 +226,4 @@ sudo apt update ; sudo apt upgrade -y ; sudo apt install -y python3 python3-venv
 
 ## 🙏 Благодарности
 
-- [Hikari](https://gitlab.com/hikariatama) за Hikka (основа проекта)
 - [Lonami](https://t.me/lonami) за Telethon (основа nexors-TL)

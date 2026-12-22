@@ -289,6 +289,8 @@ class _CallbackMixin:
         alert: bool | None = None,
         **kwargs,
     ):
+        if isinstance(text, str) and len(text) > 200:
+            text = text[:199].rstrip() + "…"
         return await self.original_call.answer(
             text,
             alert=show_alert if alert is None else alert,

@@ -1,8 +1,6 @@
 """Processes incoming events and dispatches them to appropriate handlers"""
 
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -381,15 +379,12 @@ class CommandDispatcher:
             return False
 
         inline = getattr(getattr(self._client, "loader", None), "inline", None)
-        bot_commands = False
+        stuff = None
         if getattr(inline, "init_complete", False):
             try:
                 stuff = self._modules.lookup("InlineStuff")
-                bot_commands = bool(
-                    stuff and getattr(stuff, "_bot_commands_enabled", lambda: False)()
-                )
             except Exception:
-                bot_commands = False
+                stuff = None
 
         prefix, _switch_layout = utils.match_prefix(
             event.message.message, prefixes, _LAYOUT_TRANSLATION
@@ -456,12 +451,22 @@ class CommandDispatcher:
         _cmd = _msg[len(prefix) :]
         command = _cmd.strip().split(maxsplit=1)[0]
 
+        cmd_handler = self._modules.dispatch(command.split("@", 1)[0])[1]
+        bot_commands = False
+        if stuff and cmd_handler:
+            try:
+                bot_commands = bool(
+                    stuff._bot_module_enabled(getattr(cmd_handler, "__self__", None))
+                )
+            except Exception:
+                bot_commands = False
+
         if (
             bot_commands
             and getattr(inline, "init_complete", False)
             and getattr(inline, "bot_id", None)
             and not getattr(message, "is_private", True)
-            and self._modules.dispatch(command.split("@", 1)[0])[1]
+            and cmd_handler
             and await self._bot_in_chat(inline, utils.get_chat_id(message))
         ):
             return False

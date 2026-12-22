@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -149,7 +147,7 @@ class Help(loader.Module):
             )
         return "\n".join(lines)
 
-    async def _build_help_html(self, message, force: bool, only_core: bool, only_loaded: bool, filter_: str) -> tuple[str, dict[str, int]]:
+    async def _build_help_html(self, message, force: bool, only_core: bool, only_loaded: bool, filter_: str, bot_back: bool = False) -> tuple[str, dict[str, int]]:
         hidden = self.get("hide", [])
         visible = []
         no_commands = []
@@ -257,6 +255,11 @@ class Help(loader.Module):
         partial = self.lookup("LoaderMod")
         if partial is not None and not getattr(partial, "fully_loaded", True):
             parts.append(f"<p>{self._text('partial_load')}</p>")
+
+        if bot_back:
+            parts.append(
+                rich_button_row([(self._text("ui_back", "Назад"), "nx:menu")])
+            )
 
         return "\n".join(parts), {"visible": len(visible), "hidden": hidden_count}
 
@@ -378,6 +381,28 @@ class Help(loader.Module):
                     (
                         self._text("ui_unload", "Удалить"),
                         f"nh:unload:{class_name}:{filter_}",
+                    ),
+                ]
+            )
+        )
+        stuff = self.lookup("InlineStuff")
+        bot_enabled = False
+        if stuff is not None and hasattr(stuff, "_bot_module_enabled"):
+            try:
+                bot_enabled = bool(stuff._bot_module_enabled(module))
+            except Exception:
+                bot_enabled = False
+        bot_label = (
+            self._text("ui_bot_on", "Через бота: включено")
+            if bot_enabled
+            else self._text("ui_bot_off", "Через бота: выключено")
+        )
+        parts.append(
+            rich_button_row(
+                [
+                    (
+                        bot_label,
+                        f"nh:usebot:{class_name}:{filter_}",
                     ),
                 ]
             )
@@ -627,7 +652,14 @@ class Help(loader.Module):
         if only_loaded:
             filter_parts.append("l")
         filter_ = "".join(filter_parts)
-        html, _stats = await self._build_help_html(message, force, only_core, only_loaded, filter_)
+        html, _stats = await self._build_help_html(
+            message,
+            force,
+            only_core,
+            only_loaded,
+            filter_,
+            bot_back=hasattr(message, "_capture"),
+        )
         await self._show_panel(message, html)
 
     @loader.callback_handler()
@@ -666,7 +698,12 @@ class Help(loader.Module):
             only_core = "c" in filter_
             only_loaded = "l" in filter_
             html, _ = await self._build_help_html(
-                ctx, force, only_core, only_loaded, filter_
+                ctx,
+                force,
+                only_core,
+                only_loaded,
+                filter_,
+                bot_back=isinstance(call, BotInlineCall),
             )
             with contextlib.suppress(Exception):
                 await self._show_panel(call, html)
@@ -700,6 +737,27 @@ class Help(loader.Module):
             return
 
         is_core = getattr(module, "__origin__", "").startswith("<core")
+
+        if action == "usebot":
+            stuff = self.lookup("InlineStuff")
+            if stuff is None:
+                with contextlib.suppress(Exception):
+                    await call.answer(
+                        self._text("toast_bot_unavailable", "InlineStuff не найден"),
+                        alert=True,
+                    )
+                return
+            enabled = stuff._toggle_bot_module(module)
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_bot_on", "Через бота: включено")
+                    if enabled
+                    else self._text("toast_bot_off", "Через бота: выключено")
+                )
+            html = await self._build_module_html(ctx, module, True, filter_)
+            with contextlib.suppress(Exception):
+                await self._show_panel(call, html)
+            return
 
         if action == "file":
             await self._send_module_file(call, module)

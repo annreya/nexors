@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -234,7 +232,7 @@ class Utils(InlineUnit):
         deleted = await self._delete_unit_message(call, unit_id=call.unit_id)
         try:
             await call.answer(
-                "" if deleted else "Error occurred", show_alert=not deleted
+                "", show_alert=False
             )
         except Exception:
             pass
@@ -564,38 +562,48 @@ class Utils(InlineUnit):
         message_id: int | None = None,
     ) -> bool:
         """Params `self`, `unit_id` are for internal use only, do not try to pass them"""
-        if not isinstance(call, InlineCall):
-            chat_id = chat_id or getattr(
-                getattr(getattr(call, "message", None), "chat", None), "id", None
-            )
-            message_id = message_id or getattr(
-                getattr(call, "message", None), "id", None
-            )
-            if chat_id and message_id:
-                try:
-                    await self.bot.delete_message(chat_id, message_id)
-                except Exception:
-                    logger.debug(
-                        "Failed to delete bot message %s", unit_id, exc_info=True
-                    )
-                    return False
-
-                return True
-
         if not unit_id and getattr(call, "unit_id", None):
             unit_id = call.unit_id
 
         unit = self._units.get(unit_id) or {}
-        if not (unit.get("chat") and unit.get("message_id")):
+
+        if isinstance(call, InlineCall) or unit:
+            chat_id = chat_id or unit.get("chat") or getattr(call, "chat_id", None)
+            message_id = (
+                message_id
+                or unit.get("message_id")
+                or getattr(call, "message_id", None)
+            )
+            if chat_id and message_id:
+                for client in (self._client, getattr(self, "_bot_client", None)):
+                    if client is None:
+                        continue
+                    try:
+                        await client.delete_messages(chat_id, message_id)
+                        return True
+                    except Exception:
+                        logger.debug(
+                            "Failed to delete unit message %s",
+                            unit_id,
+                            exc_info=True,
+                        )
             return False
 
-        try:
-            await self._client.delete_messages(unit["chat"], unit["message_id"])
-        except Exception:
-            logger.debug("Failed to delete unit message %s", unit_id, exc_info=True)
-            return False
-
-        return True
+        chat_id = chat_id or getattr(
+            getattr(getattr(call, "message", None), "chat", None), "id", None
+        )
+        message_id = message_id or getattr(
+            getattr(call, "message", None), "id", None
+        )
+        if chat_id and message_id:
+            try:
+                await self.bot.delete_message(chat_id, message_id)
+                return True
+            except Exception:
+                logger.debug(
+                    "Failed to delete bot message %s", unit_id, exc_info=True
+                )
+        return False
 
     async def _unload_unit(self: "InlineManager", unit_id: str) -> bool:
         """Params `self`, `unit_id` are for internal use only, do not try to pass them"""

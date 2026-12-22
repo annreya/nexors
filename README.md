@@ -160,20 +160,6 @@ python3 -m heroku
 > **Voila! You have installed nexors on UserLAnd.**
 </details>
 
-### Official hostings
-<details>
-<summary><b>🌘 HikkaHost</b></summary>
-  
-  1. Go to [@hikkahost_bot](https://t.me/hikkahost_bot)
-  2. Press "Install"
-  3. Choose "🪐 nexors"
-  And continue installation.
-  > **After that, you will receive a link, open it and login in your account.**
-
-</details>
-
-
-
 ## Additional Features
 
 <details>
@@ -198,7 +184,7 @@ python3 -m heroku
 | 🎨 **UI/UX Improvements** | Modern interface and user experience |
 | 📦 **Core Modules** | Improved and new core functionality |
 | ⏱ **Rapid Bug Fixes** | Faster resolution than FTG/GeekTG |
-| 🔄 **Backward Compatibility** | Works with FTG, GeekTG and Hikka modules |
+| 🔄 **Backward Compatibility** | Works with FTG and GeekTG modules |
 | ▶️ **Inline Elements** | Forms, galleries and lists support |
 
 ---
@@ -221,7 +207,8 @@ python3 -m heroku
 
 ## 💬 Support
 
-[![Telegram Support](https://img.shields.io/badge/Telegram-Support_Group-2594cb?logo=telegram)](https://t.me/heroku_talks)
+[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-2594cb?logo=telegram)](https://t.me/nexors)
+[![Telegram Support Chat](https://img.shields.io/badge/Telegram-Support_Chat-2594cb?logo=telegram)](https://t.me/nexorschat)
 
 ---
 
@@ -242,5 +229,4 @@ python3 -m heroku
 
 ## 🙏 Acknowledgements
 
-- [**Hikari**](https://gitlab.com/hikariatama) for Hikka (project foundation)
 - [**Lonami**](https://t.me/lonami) for Telethon (nexors-TL backbone)

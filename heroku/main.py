@@ -1,8 +1,6 @@
 """Main script, where all the fun starts"""
 
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -684,7 +682,6 @@ class Heroku:
             telegram_id = me.id
             client._tg_id = telegram_id
             client.tg_id = telegram_id
-            client.hikka_me = me
             client.heroku_me = me
 
         session = SQLiteSession(
@@ -770,7 +767,6 @@ class Heroku:
         telegram_id = me.id
         client._tg_id = telegram_id
         client.tg_id = telegram_id
-        client.hikka_me = me
         client.heroku_me = me
 
         db = database.Database(client)
@@ -1034,7 +1030,6 @@ class Heroku:
             me = await client.get_me()
             client._tg_id = me.id
             client.tg_id = me.id
-            client.hikka_me = me
             client.heroku_me = me
             set_client_id(me.id)
             register_secret(StringSession.save(client.session))

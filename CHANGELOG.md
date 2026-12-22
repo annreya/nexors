@@ -331,7 +331,6 @@
 - fix folder bug
 - fix request_join in quickstart
 - improve request_join logic
-- fixed hikkalls
 - added multiunload 
 - fixed command for anonimous user 
 - removed executor
@@ -387,7 +386,6 @@
 - added command to rollback updates
 - merged updater & update_notifier and translations
 - added command to change bot token (ch_bot_token)
-- added first official hosting (@jamhost, also @hikkahost)
 - fixed bug with reply in info
 - fixed bug with non-working .ping and .info on arch linux
 - updated .installation command
@@ -395,10 +393,8 @@
 - update heroku-tl to 1.1.0
 - added prefix to ping
 - removed official support serv00, tothost, goorm, railway, termux
-- rename folder "hikka" to "heroku"
 - fix close btn
 - fix native imports
-- added converting Hikka backups to nexors
 - updated inline bot stack
 - fix some bugs with buttons in inline
 
@@ -462,8 +458,6 @@
 - Fix request_join error
 - Decrease module info length in heta
 - Add privacy switch to `UnitHeta`
-- Add HikkaHost as a platform
-- Update to Hikka-TL 2.0.7
 - Allow double-restart
 - Personal messages scam modules protection
 - https://github.com/ZetGoHack/nexors/issues/115
@@ -497,8 +491,6 @@
 - Translation fixes
 - Randomize `device_model` to bypass fraud detection
 - Pass proper device information to Telegram
-- Update `hikka-tl` in accordance to upstream telethon v1
-- Update `hikka-pyro` in accordance to upstream pyrogram
 - Rename packages so that they don't conflict with originals
 - Partially migrate to `pathlib`
 - Code cleanup
@@ -609,7 +601,6 @@
 ## 🌑 nexors 1.5.0
 
 - Fix `on_change` param processing in config
-- Fix `hikka.types.CoreOverwriteError`
 - Fix incorrect commit in info for users with multiple origins
 - Fix error with module configs not being updated to values which were set by user
 - Fix core unload and core overwrite errors not being raised correctly
@@ -632,9 +623,7 @@
 - Add fields `min_len` and `max_len` to `String` validator
 - Add `Emoji` validator
 - Add `EntityLike` validator
-- Add `hikka.validators.MultiChoice`
 - Add `utils.get_args_html` to get arguments of command with HTML
-- Add switch to mute @BotFather only once in hikka inline
 - Add ability to forbid certain tl methods using `.config APIRatelimiter`
 - Add new web interface design
 - Add new code input design
@@ -650,7 +639,6 @@
 - Reformat the whole code to match the desired code style
 - Rename `APIRatelimiter` -> `APILimiter`
 - Enable `joinChannel` and `importChatInvite` calls-by-external-modules blockage for all users by default
-- Change inline query placeholder to `user@hikka:~$` + legacy migration
 - Completely drop nexors support due to legacy code, limits and removing of free tier
 - Allow user to send code only once to prevent FloodWaits
 - Remove junk collector from tl cacher to keep old records so devs can access them w\o making new requests
@@ -663,11 +651,8 @@
 
 ## 🌑 nexors 1.4.1
 
-- Create new type :obj:`hikka.tl_cache.CustomTelegramClient` to avoid monkeypatching
-- Add `ttl` param for :method:`hikka.utils.asset_channel`
 - Add support for custom branches (e.g. for beta testers and users, who rolled back)
 - Fix automatic modules reactions
-- Fix :method:`hikka.inline.utils.Utils._find_caller_sec_map`
 - Fix the targeted security rules without time limit
 - Require nexors-TL >= 1.24.9
 - Refactor `document_id` of custom emojis
@@ -676,12 +661,9 @@
 
 ## 🌑 nexors 1.4.0
 
-- Publish hikka telethon fork and migrate to it in requirements, thereby fixing the deployment error on nexors
 - Add custom emojis filter to `utils.remove_html`
 - Fix `client.get_perms_cached`
 - Fix translation flaw in `nexorsSecurity`
-- Fix `.uninstall_hikka` being accessible by sudo
-- Fix `utils.find_caller` for :method:`hikka.inline.utils.Utils._find_caller_sec_map`
 - Fix `.eval`
 - Fix: use old lib if its version is higher than new one
 - Fix grep for messages bigger than 4096 UTF-8 characters
@@ -739,9 +721,7 @@
 - Remove `heroku3` from classic requirements, along with heroku installation code snippet
 - Remove `termux_requirements.txt`
 - Remove legacy `self.get` migration from strings
-- Move `hikka._types` to `hikka.types` with legacy support
 - Remake all core modules to decorators
-- Force custom hikka telethon installation with 144 layer support
 - Add animated emojis to core modules strings
 - Add trigger to toggle the appearence of custom emojis
 
@@ -764,7 +744,6 @@
 - Remove stupid db lock in `.e`
 - Allow `.security` and `.inlinesec` only to owner by default
 - Add support for `# requires` metatag in libraries
-- Add support for `# scope: hikka_min` metatag in libraries
 - Send stats of libraries, if enabled in `.settings`
 - Replace library existence check from source url to classname
 - Add `self.inline` to libraries
@@ -864,7 +843,6 @@
 
 ## 🌑 nexors 1.2.6
 
-- Fix processing of `# scope: hikka_min`
 - Add `forbid_joins.py` (to use it, download module from official repo with the same name)
 
 ## 🌑 nexors 1.2.5
@@ -873,7 +851,6 @@
 - Add unloaded module name on `.unloadmod`
 - Add `banner_url` config var to `nexorsInfo`
 - Add `loader.validators.Hidden`
-- Add `websockets` dependency, so users can load hikarichat on nexors
 - Add `reply_markup` kwarg to `utils.answer`. This will automatically add buttons to plain message or edit buttons of inline unit
 - Add suggestion to join developer's channel on module load if available
 - Add `client.force_get_entity` to bypass nexors Cacher
@@ -913,7 +890,6 @@
 - Update docstrings in inline to match unified format
 - Add surrogate error ignorance in dispatcher
 - Fix :obj:`EntityCache` caching username `@None`
-- Return :obj:`InlineMessage` in `hikka.inline.gallery.Gallery.gallery`
 - Fix typo in docstring
 
 ## 🌑 nexors 1.2.2
@@ -939,7 +915,6 @@
 - Refactor postgresql database saving process
 - Fix heroku restart message not being edited
 - Add heroku waker
-- Make `hikka-` app naming optional
 
 ## 🌑 nexors 1.2.0
 
@@ -966,7 +941,6 @@
 - Fix `Series` not accepting one item
 - Show upcoming commit in update and warn if update is not required
 - Add reset to default button to config
-- Merge `hikka_logger.py` with `test.py`
 - Localization
 - Allow opening options of specific mod via arguments in `.config`
 - Add `add` and `remove` buttons to `Series` params
@@ -1004,7 +978,6 @@
 ## 🌑 nexors 1.1.25
 
 - Add separate messages on restart and full_restart. Second one is shown, when all modules are loaded
-- Replace .uninstall_hikka with full uninstallation (remove bot, asset chats and folder)
 - Suggest update if it is required by module
 - New validator: Float
 - Buttons in .config of option is a boolean value
@@ -1022,7 +995,6 @@
 
 - Add config validators (loader.validators, Boolean, Integer, Choice, Series)
 - Change info layout
-- Add .uninstall_hikka
 - Add .clearlogs
 - Refactor code
 - Fix minor bugs
@@ -1101,8 +1073,6 @@
 - Fix utils.asset_channel()'s archive param
 - Fix defect, which forced installation from additional trusted repo, rather than from primary one if the file names are matched
 - Add avatar to utils.asset_channel() which automatically sets chat pic on creation (be careful, bc it leads to floodwaits, if you do it often)
-- Add automatic hikka folder processing
-- Add avatars to all official repo modules, which require asset chats (and add them to hikka folder)
 - Rework database assets chat processing
 - Replace some minor stuff like texts and emojies
 - Force many core modules to use self.get\self.set rather than digging the db
@@ -1187,7 +1157,6 @@
 
 ## 🌑 nexors 1.1.1
 
-- Drop Uniborg and Raphielgang compatibility layer. More info in [2d525ab](https://github.com/hikariatama/nexors/commit/2d525ab6b0e6b9d7ccd7408bbe175cea24d780a5)
 - Minor bug fixes
 
 ## 🌑 nexors 1.1.0

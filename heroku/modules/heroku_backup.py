@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -506,36 +504,9 @@ class HerokuBackupMod(loader.Module):
                     alert=True,
                 )
 
-    def _convert(self, backup):
-        fixed = re.sub(r"(hikka\.)(\S+\":)", lambda m: "heroku." + m.group(2), backup)
-        txt = io.BytesIO(fixed.encode())
-        txt.name = f"db-converted-{datetime.datetime.now():%d-%m-%Y-%H-%M}.json"
-        return txt
-
     @staticmethod
     def _message_id(message) -> int:
         return getattr(message, "message_id", getattr(message, "id"))
-
-    async def convert(self, call: BotInlineCall, ans, file):
-        match ans:
-            case "y":
-                await utils.answer(call, self.strings["converting_db"])
-                backup = self._convert(file)
-                await utils.answer_file(
-                    call,
-                    backup,
-                    caption=self.strings["backup_caption"].format(
-                        prefix=utils.escape_html(self.get_prefix())
-                    ),
-                )
-            case _:
-                await utils.answer(
-                    call,
-                    self.strings["advice_converting"],
-                    reply_markup=[
-                        [{"text": self.strings["btn_close"], "action": "close"}]
-                    ],
-                )
 
     @loader.command()
     async def backupdb(self, message: Message):
@@ -596,31 +567,6 @@ class HerokuBackupMod(loader.Module):
                 ),
             )
             return
-        if re.search(r'"(hikka\.)(\S+\":)', file.decode()):
-            await utils.answer(
-                message,
-                self.strings["db_warning"],
-                reply_markup=[
-                    {
-                        "text": self.strings["btn_cancel"],
-                        "callback": self.convert,
-                        "args": (
-                            "n",
-                            file.decode(),
-                        ),
-                    },
-                    {
-                        "text": self.strings["btn_convert"],
-                        "callback": self.convert,
-                        "args": (
-                            "y",
-                            file.decode(),
-                        ),
-                    },
-                ],
-            )
-            return
-
         with contextlib.suppress(KeyError):
             decoded_text["heroku.inline"].pop("bot_token")
 

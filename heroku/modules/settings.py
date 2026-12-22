@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -70,7 +68,6 @@ class CoreMod(loader.Module):
                     "vds",
                     "wsl",
                     "userland",
-                    "hikkahost",
                     "universal",
                 ]
             ],
@@ -951,13 +948,94 @@ class CoreMod(loader.Module):
             ),
         )
 
+    def _bot_module_lookup(self, query: str):
+        query = (query or "").strip()
+        if not query:
+            return None
+        module = self.allmodules.lookup(query)
+        if module and isinstance(module, loader.Module):
+            return module
+        lowered = query.lower()
+        for mod in self.allmodules.modules:
+            cls = mod.__class__.__name__
+            names = {cls.lower()}
+            if cls.lower().endswith("mod"):
+                names.add(cls[:-3].lower())
+            try:
+                names.add(str(mod.strings("name")).lower())
+            except Exception:
+                try:
+                    names.add(str(mod.strings["name"]).lower())
+                except Exception:
+                    pass
+            if lowered in names:
+                return mod
+        return None
+
+    @loader.command(
+        ru_doc="<модуль> - Переключает вывод команд модуля через бота",
+        en_doc="<module> - Toggle bot output for a module",
+    )
+    async def usebot(self, message: Message):
+        """<module> - Toggle bot output for a module"""
+        args = utils.get_args_raw(message).strip()
+        stuff = self.allmodules.lookup("InlineStuff")
+        if stuff is None:
+            await utils.answer(message, "Модуль InlineStuff не найден.")
+            return
+        if not args:
+            modules = stuff._bot_modules() if hasattr(stuff, "_bot_modules") else []
+            if modules:
+                names = []
+                for class_name in modules:
+                    mod = self.allmodules.lookup(class_name)
+                    if mod:
+                        try:
+                            names.append(str(mod.strings("name")))
+                        except Exception:
+                            names.append(class_name)
+                    else:
+                        names.append(class_name)
+                listing = ", ".join(
+                    f"<code>{utils.escape_html(name)}</code>" for name in names
+                )
+                text = "Режим через бота включён для модулей: " + listing + ".\n"
+            else:
+                text = "Режим через бота выключен для всех модулей.\n"
+            text += (
+                f"Переключение: <code>{utils.escape_html(self.get_prefix())}usebot "
+                "&lt;модуль&gt;</code> — первый вызов включает, повторный выключает."
+            )
+            await utils.answer(message, text)
+            return
+        module = self._bot_module_lookup(args)
+        if module is None:
+            await utils.answer(
+                message,
+                f"Модуль <code>{utils.escape_html(args)}</code> не найден.",
+            )
+            return
+        enabled = stuff._toggle_bot_module(module)
+        try:
+            name = str(module.strings("name"))
+        except Exception:
+            try:
+                name = str(module.strings["name"])
+            except Exception:
+                name = module.__class__.__name__
+        await utils.answer(
+            message,
+            f"Режим через бота для модуля <b>{utils.escape_html(name)}</b> "
+            f"{'включён' if enabled else 'выключен'}.",
+        )
+
     async def installationcmd(self, message: Message):
         """| Guide of installation"""
 
         args = utils.get_args_raw(message)
 
         if (
-            not args or args not in {"-vds", "-wsl", "-ul", "-hh", "-uni"}
+            not args or args not in {"-vds", "-wsl", "-ul", "-uni"}
         ) and not (
             await self.inline.form(
                 self.strings["choose_installation"],
@@ -980,8 +1058,6 @@ class CoreMod(loader.Module):
                 await utils.answer(message, self.strings["wsl_install"])
             case _ if "-ul" in args:
                 await utils.answer(message, self.strings["userland_install"])
-            case _ if "-hh" in args:
-                await utils.answer(message, self.strings["hikkahost_install"])
             case _ if "-uni" in args:
                 await utils.answer(message, self.strings["universal_install"])
 

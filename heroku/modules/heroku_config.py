@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -1648,7 +1646,7 @@ class HerokuConfigMod(loader.Module):
             nav.append(("‹ Назад", f"bc:mod:{kind}:{key}:{page - 1}"))
         if page < pages - 1:
             nav.append(("Далее ›", f"bc:mod:{kind}:{key}:{page + 1}"))
-        nav.append(("К списку", f"bc:list:{kind}"))
+        nav.append(("Назад", f"bc:list:{kind}"))
         rows.append(nav)
 
         doc = inspect.getdoc(module) or ""
@@ -1863,7 +1861,8 @@ class HerokuConfigMod(loader.Module):
             self._bot_pending.pop(uid, None)
             with contextlib.suppress(Exception):
                 await call.edit(
-                    "<p>Ввод отменён. Напишите /start боту, чтобы открыть меню.</p>"
+                    rich_message="<p>Ввод отменён. Напишите /start боту, чтобы открыть меню.</p>\n"
+                    + rich_button_row([("Назад", "nx:menu")])
                 )
             return
 

@@ -1,6 +1,4 @@
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -31,20 +29,6 @@ logger = logging.getLogger(__name__)
 class Events(InlineUnit):
     async def _message_handler(self: "InlineManager", message):
         """Processes incoming messages"""
-        if not message.is_private:
-            stuff = next(
-                (
-                    mod
-                    for mod in self._allmodules.modules
-                    if mod.__class__.__name__ == "InlineStuff"
-                ),
-                None,
-            )
-            if stuff is None or not getattr(
-                stuff, "_bot_commands_enabled", lambda: False
-            )():
-                return
-
         wrapped_message = self._bot_message(message)
         match True:
             case _ if (

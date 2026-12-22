@@ -1,8 +1,6 @@
 """Registers modules"""
 
 # ©️ Dan Gazizullin, 2021-2023
-# This file is a part of Hikka Userbot
-# 🌐 https://github.com/hikariatama/Hikka
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -176,12 +174,6 @@ def patched_import(name: str, *args, **kwargs):
         match name:
             case s if s.startswith("telethon"):
                 return native_import("herokutl" + name[8:], *args, **kwargs)
-            case s if s.startswith("hikkatl"):
-                return native_import("herokutl" + name[7:], *args, **kwargs)
-            case s if s.startswith("hikkalls"):
-                return native_import(name, *args, **kwargs)
-            case s if s.startswith("hikka"):
-                return native_import("heroku" + name[5:], *args, **kwargs)
 
         return native_import(name, *args, **kwargs)
     finally:
