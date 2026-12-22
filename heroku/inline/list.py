@@ -25,6 +25,11 @@ from herokutl.tl.types import Message
 from .. import main, utils
 from .._internal import tag_client_id
 from ..types import HerokuReplyMarkup
+from ..utils.design import (
+    is_premium_client,
+    prepare_html_for_client,
+    prepare_markup_for_client,
+)
 from .types import InlineMessage, InlineUnit
 
 if typing.TYPE_CHECKING:
@@ -119,6 +124,12 @@ class List(InlineUnit):
             logger.error("Too much pages for `strings` (%s)", len(strings))
             return False
 
+        if not is_premium_client(self._client):
+            strings = [
+                prepare_html_for_client(self._client, item) for item in strings
+            ]
+            custom_buttons = prepare_markup_for_client(self._client, custom_buttons)
+
         if always_allow and not isinstance(always_allow, list):
             logger.error(
                 "Invalid type for `always_allow`. Expected `list`, got `%s`",
@@ -191,7 +202,7 @@ class List(InlineUnit):
                     (
                         utils.get_platform_emoji()
                         if self._client.heroku_me.premium
-                        else "🪐"
+                        else ""
                     )
                     + self.translator.getkey("inline.opening_list"),
                     **({"reply_to": utils.get_topic(message)} if message.out else {}),

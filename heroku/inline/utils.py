@@ -66,6 +66,11 @@ class Utils(InlineUnit):
     def _get_button_emoji_id(self, button: dict) -> str | None:
         """Extract button custom emoji ID (for premium emoji support)"""
 
+        if not getattr(
+            getattr(self._client, "heroku_me", None), "premium", False
+        ):
+            return None
+
         emoji_id = button.get("emoji_id")
 
         if emoji_id:

@@ -421,9 +421,17 @@ async def answer(
 
     if not is_premium_client(getattr(message, "client", None)):
         if isinstance(response, str):
+            had_text = bool(re.sub(r"<[^>]+>", "", response).strip())
             response = strip_emojis_html(response)
+            if had_text and not re.sub(r"<[^>]+>", "", response).strip():
+                response = "…"
         if isinstance(rich_message, str):
+            rich_had_text = bool(re.sub(r"<[^>]+>", "", rich_message).strip())
             rich_message = strip_emojis_html(rich_message)
+            if rich_had_text and not re.sub(
+                r"<[^>]+>", "", rich_message
+            ).strip():
+                rich_message = "…"
         if reply_markup is not None:
             reply_markup = sanitize_markup(reply_markup)
         if isinstance(kwargs.get("caption"), str):

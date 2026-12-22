@@ -1124,7 +1124,7 @@ class Heroku:
                         (
                             utils.get_platform_emoji()
                             if client.heroku_me.premium is True
-                            else "🪐 nexors"
+                            else "nexors"
                         ),
                         ".".join(list(map(str, list(__version__)))),
                         build,

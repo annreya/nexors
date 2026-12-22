@@ -137,11 +137,6 @@ class Quickstart(loader.Module):
                 "You can try solving this by leaving some channels/groups"
             )
 
-        await self.request_join(
-            "heroku_talks",
-            self.strings["join_reason"],
-        )
-
         self.mark = lambda: [
             [
                 {

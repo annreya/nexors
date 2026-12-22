@@ -79,6 +79,8 @@ def sanitize_markup(markup):
         for key, value in markup.items():
             if key == "text" and isinstance(value, str):
                 cleaned[key] = strip_emojis_html(value)
+            elif key in {"emoji_id", "icon"} and "text" in markup:
+                continue
             elif isinstance(value, (dict, list, tuple)):
                 cleaned[key] = sanitize_markup(value)
             else:

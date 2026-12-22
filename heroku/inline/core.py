@@ -13,6 +13,7 @@
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
 import asyncio
+import contextlib
 import logging
 import os
 import sqlite3
@@ -23,6 +24,7 @@ from herokutl import TelegramClient, events
 from herokutl.errors.rpcerrorlist import (
     AccessTokenExpiredError,
     AccessTokenInvalidError,
+    ApiIdPublishedFloodError,
     AuthKeyUnregisteredError,
     FloodWaitError,
     InputUserDeactivatedError,
@@ -73,6 +75,8 @@ from .token_obtainment import TokenObtainment
 from .utils import Utils
 
 logger = logging.getLogger(__name__)
+
+BOT_FALLBACK_API = (2040, "b18441a1ff607e10a989891a5462e627")
 
 if typing.TYPE_CHECKING:
     from ..loader import Modules
@@ -285,18 +289,42 @@ class InlineManager(
 
         bot_uid = self._token.split(":", 1)[0]
         self._cleanup_stale_bot_sessions(bot_uid)
-        self._bot_client = TelegramClient(
-            SQLiteSession(
-                os.path.join(main.SESSIONS_DIR, f"heroku-{self._me}-bot-{bot_uid}")
-            ),
-            self._client.api_id,
-            self._client.api_hash,
-            receive_updates=True,
+        bot_session = os.path.join(
+            main.SESSIONS_DIR, f"heroku-{self._me}-bot-{bot_uid}"
+        )
+
+        async def _create_bot_client(api_id, api_hash):
+            self._bot_client = TelegramClient(
+                SQLiteSession(bot_session),
+                api_id,
+                api_hash,
+                receive_updates=True,
+            )
+
+        await _create_bot_client(
+            self._db.get("heroku.inline", "bot_api_id", None)
+            or self._client.api_id,
+            self._db.get("heroku.inline", "bot_api_hash", None)
+            or self._client.api_hash,
         )
 
         try:
-            await self._bot_client.start(bot_token=self._token)
-            self._bot = TelethonBot(self._bot_client)
+            try:
+                await self._bot_client.start(bot_token=self._token)
+            except ApiIdPublishedFloodError:
+                logger.warning(
+                    "Telegram rejected the account API ID for the inline bot, "
+                    "retrying with fallback credentials"
+                )
+                with contextlib.suppress(Exception):
+                    await self._bot_client.disconnect()
+
+                await _create_bot_client(*BOT_FALLBACK_API)
+                await self._bot_client.start(bot_token=self._token)
+                self._db.set("heroku.inline", "bot_api_id", BOT_FALLBACK_API[0])
+                self._db.set("heroku.inline", "bot_api_hash", BOT_FALLBACK_API[1])
+
+            self._bot = TelethonBot(self._bot_client, self._client)
             self._register_builtin_handlers()
             bot_me: User = await self._bot_client.get_me()
             telegram_id = bot_me.id

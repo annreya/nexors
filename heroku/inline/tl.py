@@ -23,8 +23,34 @@ from .._internal import normalize_rich_html
 
 
 class TelethonBot:
-    def __init__(self, client):
+    def __init__(self, client, owner_client=None):
         self.client = client
+        self.owner_client = owner_client
+
+    def _owner_premium(self) -> bool:
+        return bool(
+            getattr(getattr(self.owner_client, "heroku_me", None), "premium", False)
+        )
+
+    def _clean_text(self, text):
+        if (
+            isinstance(text, str)
+            and text
+            and not self._owner_premium()
+        ):
+            from ..utils.design import strip_emojis_html
+
+            return strip_emojis_html(text)
+        return text
+
+    def _clean_markup(self, markup):
+        if markup is None or self._owner_premium():
+            return markup
+        if isinstance(markup, (list, tuple, dict)):
+            from ..utils.design import sanitize_markup
+
+            return sanitize_markup(markup)
+        return markup
 
     async def __call__(self, value):
         if isinstance(value, TLObject):
@@ -173,7 +199,7 @@ class TelethonBot:
         if rich_message is not None:
             return await self.send_rich_message(
                 chat_id,
-                rich_message,
+                self._clean_text(rich_message),
                 reply_markup=reply_markup,
                 message_thread_id=message_thread_id,
                 disable_notification=disable_notification,
@@ -182,9 +208,9 @@ class TelethonBot:
         return self._with_message_id_alias(
             await self.client.send_message(
                 chat_id,
-                text,
+                self._clean_text(text),
                 parse_mode="HTML",
-                buttons=reply_markup,
+                buttons=self._clean_markup(reply_markup),
                 silent=(
                     disable_notification
                     if disable_notification is not None
@@ -243,6 +269,11 @@ class TelethonBot:
         if html is not None and not isinstance(html, str):
             raise TypeError("html must be a str")
 
+        html = self._clean_text(html)
+        markdown = self._clean_text(markdown)
+        rich_message = self._clean_text(rich_message)
+        reply_markup = self._clean_markup(reply_markup)
+
         entity = await self.client.get_input_entity(chat_id)
         rich_input = self._rich_input(html, markdown, rich_message)
         request = SendMessageRequest(
@@ -275,7 +306,10 @@ class TelethonBot:
         if html is not None and not isinstance(html, str):
             raise TypeError("html must be a str")
 
-        markup = self._build_reply_markup(reply_markup)
+        html = self._clean_text(html)
+        markdown = self._clean_text(markdown)
+        rich_message = self._clean_text(rich_message)
+        markup = self._build_reply_markup(self._clean_markup(reply_markup))
         rich_input = self._rich_input(html, markdown, rich_message)
         fallback_text = self._rich_fallback_text(html, markdown, rich_message)
         if inline_message_id is not None:
@@ -313,10 +347,10 @@ class TelethonBot:
             await self.client.send_file(
                 chat_id,
                 self._normalise_file(document),
-                caption=caption,
+                caption=self._clean_text(caption),
                 parse_mode="HTML",
                 force_document=True,
-                buttons=reply_markup,
+                buttons=self._clean_markup(reply_markup),
                 silent=kwargs.get("disable_notification"),
                 **self._thread_kwargs(message_thread_id),
             )
@@ -336,9 +370,9 @@ class TelethonBot:
             await self.client.send_file(
                 chat_id,
                 self._normalise_file(photo),
-                caption=caption,
+                caption=self._clean_text(caption),
                 parse_mode="HTML",
-                buttons=reply_markup,
+                buttons=self._clean_markup(reply_markup),
                 silent=kwargs.get("disable_notification"),
                 **self._thread_kwargs(message_thread_id),
             )
@@ -448,7 +482,8 @@ class TelethonBot:
         disable_web_page_preview: bool = True,
         **kwargs: typing.Any,
     ) -> typing.Any:
-        markup = self._build_reply_markup(reply_markup)
+        markup = self._build_reply_markup(self._clean_markup(reply_markup))
+        text = self._clean_text(text)
 
         if inline_message_id is not None:
             inline_id = self._coerce_inline_message_id(inline_message_id)

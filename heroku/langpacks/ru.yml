@@ -593,6 +593,7 @@ help:
   rich_modules: "Модули"
   rich_placeholders: "Плейсхолдеры"
   rich_commands: "Команды"
+  rich_no_commands: "Без команд"
   ui_enabled: "Включён"
   ui_disabled: "Выключен"
   ui_status: "Статус"

@@ -18,6 +18,7 @@ from herokutl.tl.types import Message
 
 from .. import loader, utils
 from ..inline.types import BotInlineMessage, InlineCall
+from ..utils.design import prepare_html_for_client
 
 
 @loader.tds
@@ -44,7 +45,7 @@ class InlineStuff(loader.Module):
 
         await message.delete()
 
-        m = await message.respond("🪐", reply_to=utils.get_topic(message))
+        m = await message.respond("…", reply_to=utils.get_topic(message))
 
         await self.inline.gallery(
             message=m,
@@ -130,13 +131,16 @@ class InlineStuff(loader.Module):
             case "/start":
                 await message.answer_photo(
                     "https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
-                    caption=self.strings["this_is_heroku"].format(
-                        (
-                            "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji>"
-                            if self._client.heroku_me.premium is True
-                            else "🪐"
+                    caption=prepare_html_for_client(
+                        self._client,
+                        self.strings["this_is_heroku"].format(
+                            (
+                                "<tg-emoji emoji-id=5463379725441341739>🪐</tg-emoji>"
+                                if self._client.heroku_me.premium is True
+                                else ""
+                            ),
+                            utils.get_platform_emoji() if self._client.heroku_me.premium is True else "nexors",
                         ),
-                        utils.get_platform_emoji() if self._client.heroku_me.premium is True else "nexors",
                     ),
                     reply_markup=self.inline.generate_markup(
                         markup_obj=[
@@ -163,11 +167,14 @@ class InlineStuff(loader.Module):
                 else:
                     await message.answer_photo(
                         "https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
-                        caption=self.strings["profile_cmd"].format(
-                            prefix=utils.escape_html(self.get_prefix()),
-                            ram_usage=utils.get_ram_usage(),
-                            cpu_usage=utils.get_cpu_usage(),
-                            host=utils.get_named_platform(),
+                        caption=prepare_html_for_client(
+                            self._client,
+                            self.strings["profile_cmd"].format(
+                                prefix=utils.escape_html(self.get_prefix()),
+                                ram_usage=utils.get_ram_usage(),
+                                cpu_usage=utils.get_cpu_usage(),
+                                host=utils.get_named_platform(),
+                            ),
                         ),
                         reply_markup=self.inline.generate_markup(
                             markup_obj=[

@@ -114,17 +114,12 @@ class Help(loader.Module):
                 names.append(command)
         return names
 
-    @staticmethod
-    def _strip_cmd_suffix(name: str) -> str:
-        return name[:-3] if len(name) > 3 and name.lower().endswith("cmd") else name
-
     def _commands_quote(self, commands: list[str]) -> str:
         if not commands:
             return "—"
 
-        items = [f"<code>{utils.escape_html(self._strip_cmd_suffix(name))}</code>" for name in commands]
-        longest = max(len(self._strip_cmd_suffix(name)) for name in commands)
-        total = sum(len(self._strip_cmd_suffix(name)) + 5 for name in commands)
+        items = [f"<code>{utils.escape_html(name)}</code>" for name in commands]
+        total = sum(len(name) + 5 for name in commands)
         body = "<br>".join(items)
         if len(items) > 8 or total > 150:
             return f"<blockquote expandable>{body}</blockquote>"
@@ -161,6 +156,7 @@ class Help(loader.Module):
     async def _build_help_html(self, message, force: bool, only_core: bool, only_loaded: bool, filter_: str) -> tuple[str, dict[str, int]]:
         hidden = self.get("hide", [])
         visible = []
+        no_commands = []
         hidden_count = 0
 
         for mod in self.allmodules.modules:
@@ -180,13 +176,26 @@ class Help(loader.Module):
             if only_loaded and is_core:
                 continue
 
+            try:
+                placeholders = utils.help_placeholders(class_name, self)
+            except Exception:
+                placeholders = []
+
+            has_entries = bool(
+                commands
+                or placeholders
+                or getattr(mod, "inline_handlers", None)
+            )
+            if not has_entries:
+                no_commands.append((self._display_name(mod), is_core))
+                continue
+
             visible.append(
                 (
                     self._display_name(mod),
                     commands,
                     is_core,
                     class_name,
-                    0 if (commands or getattr(mod, "inline_handlers", None)) else 1,
                 )
             )
 
@@ -217,6 +226,15 @@ class Help(loader.Module):
                 f"<details><summary><b>{utils.escape_html(self._text('rich_modules', 'Модули'))} ({len(loaded)})</b></summary>"
                 + loaded_table
                 + "</details>"
+            )
+        if force and no_commands:
+            names = sorted({name for name, _ in no_commands}, key=str.lower)
+            items = "<br>".join(
+                f"<code>{utils.escape_html(name)}</code>" for name in names
+            )
+            parts.append(
+                f"<details><summary><b>{utils.escape_html(self._text('rich_no_commands', 'Без команд'))} ({len(names)})</b></summary>"
+                f"<blockquote expandable>{items}</blockquote></details>"
             )
         if not core and not loaded:
             parts.append(f"<p><b>{utils.escape_html(self._text('rich_modules', 'Модули'))}</b></p>")
@@ -260,7 +278,7 @@ class Help(loader.Module):
                     f"<code>{prefix}{utils.escape_html(alias)}</code>" for alias in aliases
                 ) + ")"
             command_rows.append(
-                f"<blockquote><code>{prefix}{utils.escape_html(self._strip_cmd_suffix(cmd))}</code>"
+                f"<blockquote><code>{prefix}{utils.escape_html(cmd)}</code>"
                 f"{alias_text} — {utils.escape_html(description)}</blockquote>"
             )
         if getattr(module, "inline_handlers", None):

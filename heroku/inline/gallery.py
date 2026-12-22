@@ -32,6 +32,11 @@ from herokutl.tl.types import Message
 from .. import main, utils
 from .._internal import tag_client_id
 from ..types import HerokuReplyMarkup
+from ..utils.design import (
+    is_premium_client,
+    prepare_html_for_client,
+    prepare_markup_for_client,
+)
 from .types import InlineMessage, InlineUnit
 
 if typing.TYPE_CHECKING:
@@ -116,6 +121,23 @@ class Gallery(InlineUnit):
 
         if isinstance(caption, list):
             caption = ListGalleryHelper(lst=caption)
+
+        if not is_premium_client(self._client):
+            custom_buttons = prepare_markup_for_client(self._client, custom_buttons)
+            if isinstance(caption, ListGalleryHelper):
+                caption.lst = [
+                    prepare_html_for_client(self._client, item)
+                    for item in caption.lst
+                ]
+            elif isinstance(caption, str):
+                caption = prepare_html_for_client(self._client, caption)
+            elif callable(caption):
+                raw_caption = caption
+
+                def caption(*args, **kwargs):
+                    return prepare_html_for_client(
+                        self._client, raw_caption(*args, **kwargs)
+                    )
 
         if not isinstance(manual_security, bool):
             logger.error(
@@ -261,7 +283,7 @@ class Gallery(InlineUnit):
                     (
                         utils.get_platform_emoji()
                         if self._client.heroku_me.premium
-                        else "🪐"
+                        else ""
                     )
                     + self.translator.getkey("inline.opening_gallery"),
                     **({"reply_to": utils.get_topic(message)} if message.out else {}),
@@ -623,19 +645,20 @@ class Gallery(InlineUnit):
         """Calls and returnes caption for gallery"""
         caption = self._units[unit_id].get("caption", "")
         if isinstance(caption, ListGalleryHelper):
-            return caption.by_index(index)
-
-        return (
-            caption
-            if isinstance(caption, str)
-            else caption() if callable(caption) else ""
-        )
+            value = caption.by_index(index)
+        else:
+            value = (
+                caption
+                if isinstance(caption, str)
+                else caption() if callable(caption) else ""
+            )
+        return prepare_html_for_client(self._client, value)
 
     def _gallery_markup(self: "InlineManager", unit_id: str):
         """Generates Telethon markup for `gallery`"""
         callback = functools.partial(self._gallery_page, unit_id=unit_id)
         unit = self._units[unit_id]
-        return self.generate_markup(
+        markup = self.generate_markup(
             (
                 unit.get("custom_buttons", [])
                 + self.build_pagination(
@@ -687,6 +710,21 @@ class Gallery(InlineUnit):
             )
             + [[{"text": "🔻 Close", "callback": callback, "args": ("close",)}]]
         )
+        if is_premium_client(self._client):
+            return markup
+
+        from ..utils.design import strip_emojis_html
+
+        replacements = {"⏪": "«", "⏩": "»", "⏱": "▶", "🛑": "■"}
+        for row in markup:
+            for button in row:
+                if isinstance(button, dict):
+                    label = button.get("text", "")
+                    button["text"] = replacements.get(label) or strip_emojis_html(label)
+                elif hasattr(button, "text"):
+                    label = button.text
+                    button.text = replacements.get(label) or strip_emojis_html(label)
+        return markup
 
     async def _gallery_inline_handler(self: "InlineManager", inline_query):
         for unit in self._units.copy().values():
