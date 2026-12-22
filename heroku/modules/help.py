@@ -371,22 +371,36 @@ class Help(loader.Module):
     def _module_file_path(self, module):
         class_name = module.__class__.__name__
         module_name = getattr(module.__class__, "__module__", "")
+        short = module_name.rsplit(".", 1)[-1] if module_name else ""
         if getattr(module, "__origin__", "").startswith("<core"):
-            short = module_name.rsplit(".", 1)[-1]
-            path = Path(loader.__file__).parent / "modules" / f"{short}.py"
-            return path if path.is_file() else None
+            if short:
+                path = Path(loader.__file__).parent / "modules" / f"{short}.py"
+                if path.is_file():
+                    return path
+            return None
 
-        for candidate in (
-            Path(loader.LOADED_MODULES_DIR) / f"{class_name}_{self.tg_id}.py",
-            Path(getattr(module, "__file__", "") or ""),
-        ):
-            if str(candidate) not in {"", "."} and candidate.is_file():
+        candidates = []
+        if short:
+            candidates.append(Path(loader.LOADED_MODULES_DIR) / f"{short}.py")
+        candidates.append(
+            Path(loader.LOADED_MODULES_DIR)
+            / f"{class_name}_{getattr(self, 'tg_id', None) or self._client.tg_id}.py"
+        )
+        module_file = getattr(module, "__file__", None)
+        if module_file:
+            candidates.append(Path(module_file))
+
+        for candidate in candidates:
+            if candidate.is_file():
                 return candidate
 
-        short = module_name.rsplit(".", 1)[-1]
         if short:
             for entry in os.scandir(loader.LOADED_MODULES_DIR):
-                if entry.is_file() and entry.name.startswith(f"{short}_") and entry.name.endswith(".py"):
+                if entry.is_file() and entry.name.endswith(".py") and (
+                    entry.name == f"{short}.py"
+                    or entry.name.startswith(f"{short}_")
+                    or entry.name.startswith(f"{class_name}_")
+                ):
                     return Path(entry.path)
         return None
 

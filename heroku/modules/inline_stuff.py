@@ -468,9 +468,12 @@ class InlineStuff(loader.Module):
         if not data.startswith("nx:"):
             return
 
-        uid = getattr(call, "sender_id", None) or getattr(
-            getattr(call, "from_user", None), "id", None
-        )
+        uid = getattr(call, "sender_id", None)
+        if not uid:
+            uid = getattr(getattr(call, "from_user", None), "id", None)
+        if uid is None:
+            with contextlib.suppress(Exception):
+                uid = call.original_call.sender_id
         if not self._bot_allowed(uid):
             with contextlib.suppress(Exception):
                 await call.answer("Доступно только владельцу и овнерам", alert=True)
@@ -729,6 +732,9 @@ class InlineStuff(loader.Module):
 
         if text.startswith(("/start", "/menu", "/settings")):
             self._pending.pop(uid, None)
+            cfg_module = self.lookup("HerokuConfigMod")
+            if cfg_module is not None and hasattr(cfg_module, "_bot_pending"):
+                cfg_module._bot_pending.pop(uid, None)
             with contextlib.suppress(Exception):
                 html = (
                     self._hub_html(uid)

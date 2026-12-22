@@ -1743,9 +1743,12 @@ class HerokuConfigMod(loader.Module):
         if not data.startswith("bc:"):
             return
 
-        uid = getattr(call, "sender_id", None) or getattr(
-            getattr(call, "from_user", None), "id", None
-        )
+        uid = getattr(call, "sender_id", None)
+        if not uid:
+            uid = getattr(getattr(call, "from_user", None), "id", None)
+        if uid is None:
+            with contextlib.suppress(Exception):
+                uid = call.original_call.sender_id
         security = self._client.dispatcher.security
         allowed = set(getattr(security, "_owner", []) or []) | {
             self._client.tg_id
