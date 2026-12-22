@@ -251,7 +251,8 @@ def safe_getattr(obj, attr, default=None):
         return default
 
 
-ALLOWED_IDS_CHANNEL = "nexors_white"
+# External Telegram channel username; keep the real username for lookup.
+ALLOWED_IDS_CHANNEL = "heroku_white"
 ALLOWED_IDS_MESSAGE = 4
 _ALLOWED_IDS_CACHE = os.path.join(
     (

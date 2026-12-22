@@ -30,21 +30,16 @@ class Events(InlineUnit):
     async def _message_handler(self: "InlineManager", message):
         """Processes incoming messages"""
         wrapped_message = self._bot_message(message)
-        match True:
-            case _ if (
-                wrapped_message.chat.type != "private"
-                or wrapped_message.text == "/start nexors init"
-            ):
-                return
+        if wrapped_message.text == "/start nexors init":
+            return
 
+        is_private = wrapped_message.chat.type == "private"
         for mod in self._allmodules.modules:
-            if (
-                not hasattr(mod, "bot_watcher")
-                or not message.is_private
-                and mod.__class__.__name__ != "InlineStuff"
-                or wrapped_message.text == "/start"
-                and mod.__class__.__name__ != "InlineStuff"
-            ):
+            if not hasattr(mod, "bot_watcher"):
+                continue
+            if not is_private and mod.__class__.__name__ != "InlineStuff":
+                continue
+            if wrapped_message.text == "/start" and mod.__class__.__name__ != "InlineStuff":
                 continue
 
             try:

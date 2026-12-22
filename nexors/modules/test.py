@@ -14,6 +14,7 @@ import logging
 import os
 import platform as lib_platform
 import random
+import re
 import time
 
 from herokutl.tl.types import Message
@@ -482,7 +483,12 @@ class TestMod(loader.Module):
                 utils.escape_html(str(e))
             )
         if self.config["rich_mode"]:
-            rich_message = placeholders_msg.replace("\r\n", "<br>").replace("\n", "<br>")
+            rich_message = re.sub(
+                r"</blockquote>\s*<blockquote",
+                "</blockquote><br><blockquote",
+                placeholders_msg,
+            )
+            rich_message = rich_message.replace("\r\n", "<br>").replace("\n", "<br>")
             await utils.answer_with_media_fallback(
                 message,
                 rich_message=rich_message,

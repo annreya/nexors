@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import typing
 
 import aiohttp
@@ -237,28 +238,42 @@ class TelethonBot:
         raise ValueError("One of html, markdown or rich_message is required")
 
     @staticmethod
-    def _rich_fallback_text(html=None, markdown=None, rich_message=None):
-        if html:
-            text, _ = html_parser.parse(html)
-            return text or " "
-        if markdown:
-            return str(markdown) or " "
-        if rich_message is not None:
+    def _rich_fallback_content(html=None, markdown=None, rich_message=None):
+        source_html = None
+        if html is not None:
+            source_html = str(html)
+        elif markdown is not None:
+            return str(markdown) or " ", None
+        elif rich_message is not None:
             rich_html = getattr(rich_message, "html", None)
             if rich_html:
-                text, _ = html_parser.parse(rich_html)
-                return text or " "
-            rich_markdown = getattr(rich_message, "markdown", None)
-            if rich_markdown:
-                return str(rich_markdown)
-            try:
-                from ..utils.rich import rich_message_to_html
+                source_html = str(rich_html)
+            else:
+                rich_markdown = getattr(rich_message, "markdown", None)
+                if rich_markdown:
+                    return str(rich_markdown), None
+                try:
+                    from ..utils.rich import rich_message_to_html
 
-                text, _ = html_parser.parse(rich_message_to_html(rich_message))
-                return text or " "
-            except Exception:
-                return " "
-        return " "
+                    source_html = rich_message_to_html(rich_message)
+                except Exception:
+                    return " ", None
+        if source_html is None:
+            return " ", None
+        prepared = re.sub(r"(?i)<br\s*/?>", "\n", source_html)
+        prepared = re.sub(
+            r"(?i)(</(?:blockquote|p|div|h[1-6]|li|tr|pre)>)",
+            r"\1\n",
+            prepared,
+        )
+        text, entities = html_parser.parse(prepared)
+        if not text.strip():
+            return " ", None
+        return text, entities
+
+    @staticmethod
+    def _rich_fallback_text(html=None, markdown=None, rich_message=None):
+        return TelethonBot._rich_fallback_content(html, markdown, rich_message)[0]
 
     async def send_rich_message(
         self,
@@ -281,9 +296,13 @@ class TelethonBot:
 
         entity = await self.client.get_input_entity(chat_id)
         rich_input = self._rich_input(html, markdown, rich_message)
+        fallback_text, fallback_entities = self._rich_fallback_content(
+            html, markdown, rich_message
+        )
         request = SendMessageRequest(
             peer=entity,
-            message=self._rich_fallback_text(html, markdown, rich_message),
+            message=fallback_text,
+            entities=fallback_entities or None,
             no_webpage=True,
             silent=disable_notification,
             reply_to=(
@@ -388,11 +407,14 @@ class TelethonBot:
         rich_message = self._clean_text(rich_message)
         markup = self._build_reply_markup(self._clean_markup(reply_markup))
         rich_input = self._rich_input(html, markdown, rich_message)
-        fallback_text = self._rich_fallback_text(html, markdown, rich_message)
+        fallback_text, fallback_entities = self._rich_fallback_content(
+            html, markdown, rich_message
+        )
         if inline_message_id is not None:
             request = EditInlineBotMessageRequest(
                 id=self._coerce_inline_message_id(inline_message_id),
                 message=fallback_text,
+                entities=fallback_entities or None,
                 no_webpage=True,
                 rich_message=rich_input,
                 reply_markup=markup,
@@ -404,6 +426,7 @@ class TelethonBot:
             peer=entity,
             id=message_id,
             message=fallback_text,
+            entities=fallback_entities or None,
             no_webpage=True,
             rich_message=rich_input,
             reply_markup=markup,
