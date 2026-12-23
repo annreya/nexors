@@ -959,6 +959,45 @@ class LoaderMod(loader.Module):
         else:
             await self.load_module(doc, message, save_fs=True)
 
+    def register_join_request(self, channel, event, module):
+        token = utils.rand(16)
+        self.__dict__.setdefault("_pending_join_requests", {})[token] = (
+            channel,
+            event,
+            module,
+        )
+        return token
+
+    @loader.callback_handler()
+    async def join_request_callback(self, call):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if not data.startswith("join:"):
+            return
+        try:
+            _, action, token = data.split(":", 2)
+        except ValueError:
+            return
+        item = self.__dict__.setdefault("_pending_join_requests", {}).pop(
+            token, None
+        )
+        with contextlib.suppress(Exception):
+            await call.answer()
+        if item is None:
+            with contextlib.suppress(Exception):
+                await call.answer("Кнопка устарела", alert=True)
+            return
+        channel, event, module = item
+        try:
+            if action == "ok":
+                await self.approve_internal(call, channel, event)
+            elif action == "no":
+                await module._decline(call, channel, event)
+        except Exception as error:
+            logger.warning("Join request action failed: %s", error)
+
     async def approve_internal(
         self,
         call: InlineCall,
@@ -973,10 +1012,11 @@ class LoaderMod(loader.Module):
         event.set()
 
         await call.edit(
-            self.strings["joined_channel"].format(
+            rich_message="<p>"
+            + self.strings["joined_channel"].format(
                 channel.username, utils.escape_html(channel.title)
-            ),
-            photo="https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
+            )
+            + "</p>"
         )
 
     async def install_requirements(self, requirements: list):

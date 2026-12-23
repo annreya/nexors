@@ -355,11 +355,10 @@ class Module:
         event.status = False
         event.set()
         await call.edit(
-            (
-                "✖️ <b>Declined joining <a"
-                f' href="https://t.me/{channel.username}">{utils.escape_html(channel.title)}</a></b>'
-            ),
-            photo="https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
+            rich_message=(
+                "<p><b>Declined joining <a"
+                f' href="https://t.me/{channel.username}">{utils.escape_html(channel.title)}</a></b></p>'
+            )
         )
 
     async def request_join(
@@ -421,34 +420,32 @@ class Module:
             )
         )
 
-        await self.inline.bot.send_photo(
-            self.tg_id,
-            "https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg",
-            caption=(
-                self._client.loader.lookup("translations")
-                .strings("requested_join")
-                .format(
-                    self.__class__.__name__,
-                    channel.username,
-                    utils.escape_html(channel.title),
-                    utils.escape_html(reason),
-                )
-            ),
-            reply_markup=self.inline.generate_markup(
-                [
-                    {
-                        "text": "💫 Approve",
-                        "callback": self.lookup("LoaderMod").approve_internal,
-                        "args": (channel, event),
-                    },
-                    {
-                        "text": "✖️ Decline",
-                        "callback": self._decline,
-                        "args": (channel, event),
-                    },
-                ]
-            ),
+        from .utils.design import rich_button_row
+
+        caption = (
+            self._client.loader.lookup("translations")
+            .strings("requested_join")
+            .format(
+                self.__class__.__name__,
+                channel.username,
+                utils.escape_html(channel.title),
+                utils.escape_html(reason),
+            )
         )
+        loader_mod = self.lookup("LoaderMod")
+        token = loader_mod.register_join_request(channel, event, self)
+        html = (
+            '<img src="https://raw.githubusercontent.com/annreya/nexors/master/assets/nexors-banner.jpg"/>\n'
+            + caption
+            + "\n"
+            + rich_button_row(
+                [
+                    ("Approve", f"join:ok:{token}"),
+                    ("Decline", f"join:no:{token}"),
+                ]
+            )
+        )
+        await self.inline.bot.send_rich_message(self.tg_id, html=html)
 
         self.nexors_wait_channel_approve = (
             self.__class__.__name__,
