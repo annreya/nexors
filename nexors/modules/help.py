@@ -482,6 +482,23 @@ class Help(loader.Module):
                     return Path(entry.path)
         return None
 
+    @staticmethod
+    def _callback_target(call):
+        chat_id = getattr(call, "chat_id", None)
+        thread_id = getattr(call, "message_thread_id", None)
+        message = getattr(call, "message", None)
+        original = getattr(call, "original_call", None)
+        if chat_id is None and message is not None:
+            chat_id = getattr(message, "chat_id", None) or getattr(message, "peer_id", None)
+        if chat_id is None and original is not None:
+            chat_id = getattr(original, "chat_id", None)
+        if thread_id is None and message is not None:
+            thread_id = getattr(message, "message_thread_id", None) or getattr(message, "topic_id", None)
+        if thread_id is None and original is not None:
+            orig_message = getattr(original, "message", None)
+            thread_id = getattr(orig_message, "message_thread_id", None)
+        return chat_id, thread_id
+
     async def _send_module_file(self, call, module):
         path = self._module_file_path(module)
         if path is None:
@@ -495,12 +512,19 @@ class Help(loader.Module):
         caption = self._text(
             "ui_file_caption", "Файл модуля <b>{}</b>"
         ).format(utils.escape_html(self._display_name(module)))
+        chat_id, thread_id = self._callback_target(call)
+        if chat_id is None:
+            with contextlib.suppress(Exception):
+                await call.answer(
+                    self._text("toast_file_failed", "Не удалось отправить файл"),
+                    alert=True,
+                )
+            return
+        kwargs = {"caption": caption}
+        if thread_id is not None:
+            kwargs["message_thread_id"] = thread_id
         try:
-            await self.inline.bot.send_document(
-                call.chat_id,
-                str(path),
-                caption=caption,
-            )
+            await self.inline.bot.send_document(chat_id, str(path), **kwargs)
             with contextlib.suppress(Exception):
                 await call.answer(self._text("toast_file_sent", "Файл отправлен"))
         except Exception:

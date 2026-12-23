@@ -188,9 +188,20 @@ class InlineStuff(loader.Module):
             return module
         return getattr(getattr(module, "__class__", None), "__name__", "")
 
+    def _bot_disabled_modules(self) -> list[str]:
+        modules = self.get("bot_disabled", [])
+        return [str(name) for name in modules] if isinstance(modules, list) else []
+
     def _bot_module_enabled(self, module) -> bool:
         name = self._bot_module_class_name(module)
-        return bool(name) and name in self._bot_modules()
+        if not name:
+            return False
+        if name in self._bot_disabled_modules():
+            return False
+        if name in self._bot_modules():
+            return True
+        # Bot mode is active: all loaded modules work through the bot by default.
+        return self._bot_commands_enabled()
 
     def _bot_module_title(self, class_name: str) -> str:
         module = self.lookup(class_name)
@@ -225,13 +236,21 @@ class InlineStuff(loader.Module):
     def _toggle_bot_module(self, module) -> bool:
         name = self._bot_module_class_name(module)
         modules = self._bot_modules()
-        if name in modules:
-            modules.remove(name)
+        disabled = self._bot_disabled_modules()
+        if self._bot_module_enabled(module):
+            if name in modules:
+                modules.remove(name)
+            if name not in disabled:
+                disabled.append(name)
             enabled = False
         else:
-            modules.append(name)
+            if name in disabled:
+                disabled.remove(name)
+            if name not in modules:
+                modules.append(name)
             enabled = True
         self.set("bot_modules", modules)
+        self.set("bot_disabled", disabled)
         return enabled
 
     @staticmethod
