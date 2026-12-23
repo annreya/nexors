@@ -1113,7 +1113,18 @@ class CommandDispatcher:
                     # Keep the message when the command edited it in place
                     # (e.g. error output or settings commands); remove the
                     # original command only when a new response was sent.
-                    if current_text == original_text:
-                        await message.delete()
+                    if current_text == original_text and getattr(message, "id", 0):
+                        chat_id = utils.get_chat_id(message)
+                        try:
+                            await self._client.delete_messages(
+                                chat_id, [message.id], revoke=True
+                            )
+                        except Exception:
+                            with contextlib.suppress(Exception):
+                                await self._client.delete_messages(
+                                    chat_id, [message.id]
+                                )
+                            with contextlib.suppress(Exception):
+                                await message.delete()
             except Exception:
-                pass
+                logger.debug("Failed to delete command message", exc_info=True)
