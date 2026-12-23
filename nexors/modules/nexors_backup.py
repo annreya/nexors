@@ -60,6 +60,22 @@ class NexorsBackupMod(loader.Module):
         prefixes = {"all": "nexors", "db": "nexors-db", "mods": "mods"}
         return f"{prefixes[kind]}-{stamp}.{ext}"
 
+    @staticmethod
+    def _restart_offer_html(text: str) -> str:
+        return (
+            f"<p>{text}</p>\n"
+            + rich_button_row(
+                [
+                    ("Перезагрузить", "bkr:restart"),
+                    ("Позже", "bkr:stay"),
+                ]
+            )
+        )
+
+    async def _offer_restart(self, target, text: str) -> None:
+        with contextlib.suppress(Exception):
+            await utils.answer(target, rich_message=self._restart_offer_html(text))
+
     def _backup_message_html(self, kind: str) -> str:
         prefix = utils.escape_html(self.get_prefix())
         if kind == "db":
@@ -327,8 +343,8 @@ class NexorsBackupMod(loader.Module):
                 self._db.update(**db_data)
                 self._db.save()
                 with contextlib.suppress(Exception):
-                    await call.answer("База восстановлена, перезапуск...")
-                await self.invoke("restart", "-f", peer=call.chat_id)
+                    await call.answer("База восстановлена")
+                await self._offer_restart(call, "База данных полностью восстановлена.")
                 return
 
             if kind == "mods":
@@ -351,10 +367,10 @@ class NexorsBackupMod(loader.Module):
                             path.write_bytes(module.read())
                         mods_quantity += 1
                 with contextlib.suppress(Exception):
-                    await call.answer(
-                        f"Модули восстановлены: {mods_quantity}, перезапуск..."
-                    )
-                await self.invoke("restart", "-f", peer=call.chat_id)
+                    await call.answer(f"Модули восстановлены: {mods_quantity}")
+                await self._offer_restart(
+                    call, f"Модули полностью восстановлены: {mods_quantity}."
+                )
                 return
 
             if kind == "all":
@@ -389,8 +405,10 @@ class NexorsBackupMod(loader.Module):
                                 with modzip.open(name, "r") as module:
                                     path.write_bytes(module.read())
                 with contextlib.suppress(Exception):
-                    await call.answer("Резервная копия восстановлена, перезапуск...")
-                await self.invoke("restart", "-f", peer=call.chat_id)
+                    await call.answer("Резервная копия восстановлена")
+                await self._offer_restart(
+                    call, "Резервная копия базы и модулей полностью восстановлена."
+                )
                 return
         except Exception as error:
             logger.exception("Restore from backup button failed (%s)", kind)
@@ -405,6 +423,19 @@ class NexorsBackupMod(loader.Module):
         data = decode_button_data(raw)
         if data.startswith("bkr:"):
             kind = data.split(":", 1)[1].strip()
+            if kind == "restart":
+                with contextlib.suppress(Exception):
+                    await call.answer("Перезапуск...")
+                await self.invoke("restart", "-f", peer=call.chat_id)
+                return
+            if kind == "stay":
+                with contextlib.suppress(Exception):
+                    await call.answer("Перезапуск можно выполнить позже")
+                with contextlib.suppress(Exception):
+                    await call.edit(
+                        rich_message="<p>Восстановление завершено. Перезапуск можно выполнить позже.</p>"
+                    )
+                return
             if kind not in {"all", "db", "mods"}:
                 return
             with contextlib.suppress(Exception):
@@ -486,10 +517,10 @@ class NexorsBackupMod(loader.Module):
                                 path.write_bytes(module.read())
 
             with contextlib.suppress(Exception):
-                await call.answer(
-                    self.strings["all_restored_bot"], alert=True
-                )
-            await self.invoke("restart", "-f", peer=call.chat_id)
+                await call.answer("Резервная копия восстановлена", alert=True)
+            await self._offer_restart(
+                call, "Резервная копия базы и модулей полностью восстановлена."
+            )
         except Exception:
             logger.exception("Restore from backupall failed")
             with contextlib.suppress(Exception):
@@ -575,8 +606,7 @@ class NexorsBackupMod(loader.Module):
         self._db.update(**decoded_text)
         self._db.save()
 
-        await utils.answer(message, self.strings["db_restored"])
-        await self.invoke("restart", "-f", peer=message.peer_id)
+        await self._offer_restart(message, self.strings["db_restored"])
 
     @loader.command()
     async def backupmods(self, message: Message):
@@ -694,11 +724,10 @@ class NexorsBackupMod(loader.Module):
 
             self.lookup("LoaderMod").set("loaded_modules", decoded_text)
 
-        await utils.answer(
+        await self._offer_restart(
             message,
             self.strings["mods_restored_partial" if partial else "mods_restored"],
         )
-        await self.invoke("restart", "-f", peer=message.peer_id)
 
     @loader.command()
     async def backupall(self, message: Message):
@@ -814,5 +843,4 @@ class NexorsBackupMod(loader.Module):
             )
             return
 
-        await utils.answer(status_message, self.strings["all_restored"])
-        await self.invoke("restart", "-f", peer=message.peer_id)
+        await self._offer_restart(status_message, self.strings["all_restored"])
