@@ -569,41 +569,29 @@ class Utils(InlineUnit):
 
         unit = self._units.get(unit_id) or {}
 
-        if isinstance(call, InlineCall) or unit:
-            chat_id = chat_id or unit.get("chat") or getattr(call, "chat_id", None)
-            message_id = (
-                message_id
-                or unit.get("message_id")
-                or getattr(call, "message_id", None)
-            )
-            if chat_id and message_id:
-                for client in (self._client, getattr(self, "_bot_client", None)):
-                    if client is None:
-                        continue
-                    try:
-                        await client.delete_messages(chat_id, message_id)
-                        return True
-                    except Exception:
-                        logger.debug(
-                            "Failed to delete unit message %s",
-                            unit_id,
-                            exc_info=True,
-                        )
+        chat_id = (
+            chat_id
+            or unit.get("chat")
+            or getattr(call, "chat_id", None)
+            or getattr(getattr(getattr(call, "message", None), "chat", None), "id", None)
+        )
+        message_id = (
+            message_id
+            or unit.get("message_id")
+            or getattr(call, "message_id", None)
+            or getattr(getattr(call, "message", None), "id", None)
+        )
+        if not (chat_id and message_id):
             return False
-
-        chat_id = chat_id or getattr(
-            getattr(getattr(call, "message", None), "chat", None), "id", None
-        )
-        message_id = message_id or getattr(
-            getattr(call, "message", None), "id", None
-        )
-        if chat_id and message_id:
+        for client in (self._client, getattr(self, "_bot_client", None)):
+            if client is None:
+                continue
             try:
-                await self.bot.delete_message(chat_id, message_id)
+                await client.delete_messages(chat_id, message_id)
                 return True
             except Exception:
                 logger.debug(
-                    "Failed to delete bot message %s", unit_id, exc_info=True
+                    "Failed to delete unit message %s", unit_id, exc_info=True
                 )
         return False
 

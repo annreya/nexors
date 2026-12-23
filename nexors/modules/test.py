@@ -501,7 +501,6 @@ class TestMod(loader.Module):
             await utils.answer_with_media_fallback(
                 message,
                 rich_message=self._ping_html(ping_ms),
-                no_inline_fallback=True,
                 send_rich_new=True,
             )
             return
