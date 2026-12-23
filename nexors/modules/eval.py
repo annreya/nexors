@@ -8,6 +8,7 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
+import asyncio
 import contextlib
 import itertools
 import logging
@@ -32,6 +33,10 @@ from ..log import NexorsException
 from .._internal import redact
 
 logger = logging.getLogger(__name__)
+
+
+async def _check_output(*args, **kwargs):
+    return await asyncio.to_thread(subprocess.check_output, *args, **kwargs)
 
 
 @loader.tds
@@ -195,7 +200,7 @@ class Evaluator(loader.Module):
     @loader.command()
     async def ecpp(self, message: Message, c: bool = False):
         try:
-            subprocess.check_output(
+            await _check_output(
                 ["gcc" if c else "g++", "--version"],
                 stderr=subprocess.STDOUT,
                 timeout=10,
@@ -234,7 +239,7 @@ class Evaluator(loader.Module):
                 f.write(code)
 
             try:
-                result = subprocess.check_output(
+                result = await _check_output(
                     ["gcc" if c else "g++", "-o", "code", source],
                     cwd=tmpdir,
                     stderr=subprocess.STDOUT,
@@ -251,7 +256,7 @@ class Evaluator(loader.Module):
 
             if not error:
                 try:
-                    result = subprocess.check_output(
+                    result = await _check_output(
                         ["./code"],
                         cwd=tmpdir,
                         stderr=subprocess.STDOUT,
@@ -291,7 +296,7 @@ class Evaluator(loader.Module):
     @loader.command()
     async def ers(self, message: Message):
         try:
-            subprocess.check_output(
+            await _check_output(
                 ["rustc", "--version"],
                 stderr=subprocess.STDOUT,
                 timeout=10,
@@ -329,7 +334,7 @@ class Evaluator(loader.Module):
                 f.write(code)
 
             try:
-                result = subprocess.check_output(
+                result = await _check_output(
                     ["rustc", "code.rs", "-o", "code"],
                     cwd=tmpdir,
                     stderr=subprocess.STDOUT,
@@ -346,7 +351,7 @@ class Evaluator(loader.Module):
 
             if not error:
                 try:
-                    result = subprocess.check_output(
+                    result = await _check_output(
                         ["./code"],
                         cwd=tmpdir,
                         stderr=subprocess.STDOUT,
@@ -382,7 +387,7 @@ class Evaluator(loader.Module):
     @loader.command()
     async def eg(self, message: Message):
         try:
-            subprocess.check_output(
+            await _check_output(
                 ["go", "version"],
                 stderr=subprocess.STDOUT,
                 timeout=10,
@@ -420,7 +425,7 @@ class Evaluator(loader.Module):
                 f.write(code)
 
             try:
-                result = subprocess.check_output(
+                result = await _check_output(
                     ["go", "run", "code.go"],
                     cwd=tmpdir,
                     stderr=subprocess.STDOUT,
@@ -448,7 +453,7 @@ class Evaluator(loader.Module):
     @loader.command()
     async def enode(self, message: Message):
         try:
-            subprocess.check_output(
+            await _check_output(
                 ["node", "--version"],
                 stderr=subprocess.STDOUT,
                 timeout=10,
@@ -486,7 +491,7 @@ class Evaluator(loader.Module):
                 f.write(code)
 
             try:
-                result = subprocess.check_output(
+                result = await _check_output(
                     ["node", "code.js"],
                     cwd=tmpdir,
                     stderr=subprocess.STDOUT,

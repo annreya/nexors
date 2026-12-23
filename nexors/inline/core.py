@@ -36,6 +36,7 @@ from herokutl.tl.functions.messages import (
     SetTypingRequest,
     UpdateDialogFilterRequest,
 )
+from herokutl.tl.custom import Message as CustomMessage
 from herokutl.tl.types import (
     DialogFilter,
     InputPeerUser,
@@ -597,12 +598,16 @@ class InlineManager(
             raise Exception("No query results")
 
         return await q[0].click(
-            utils.get_chat_id(message) if isinstance(message, Message) else message,
+            utils.get_chat_id(message)
+            if isinstance(message, CustomMessage)
+            else message,
             reply_to=(
                 reply_to
                 if reply_to is not None
                 else (
-                    message.reply_to_msg_id if isinstance(message, Message) else None
+                    message.reply_to_msg_id
+                    if isinstance(message, CustomMessage)
+                    else None
                 )
             ),
         )

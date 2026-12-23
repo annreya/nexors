@@ -18,7 +18,7 @@ import typing
 
 from herokutl.errors.rpcerrorlist import FloodWaitError
 from herokutl.errors.rpcerrorlist import ChatSendInlineForbiddenError
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 
 from .. import main, utils
 from .._internal import tag_client_id

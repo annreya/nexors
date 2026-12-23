@@ -373,7 +373,7 @@ class UpdaterMod(loader.Module):
             return
 
         if action == "nexors/ignore_upd":
-            self.set("ignore_permanent", self.get_latest())
+            self.set("ignore_permanent", await asyncio.to_thread(self.get_latest))
             await self.inline.bot(call.answer(self.strings["latest_disabled"]))
             return
 

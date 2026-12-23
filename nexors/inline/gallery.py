@@ -25,7 +25,7 @@ from herokutl.errors.rpcerrorlist import (
     MediaPrevInvalidError,
     MessageIdInvalidError,
 )
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 
 from .. import main, utils
 from .._internal import tag_client_id

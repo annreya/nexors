@@ -494,7 +494,7 @@ async def answer(
                     await message.delete()
             return result
 
-        force_new = bool(getattr(message, "_nexors_command", False))
+        force_new = bool(getattr(message, "_nexors_command", False) or getattr(message, "out", False))
         edit = (
             message.out
             and not message.via_bot_id
@@ -628,7 +628,7 @@ async def answer(
         message.out
         and not message.via_bot_id
         and not message.fwd_from
-        and not bool(getattr(message, "_nexors_command", False))
+        and not bool(getattr(message, "_nexors_command", False) or getattr(message, "out", False))
     )
     match True:
         case _ if not edit:

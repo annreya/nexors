@@ -8,13 +8,14 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
+import asyncio
 import time
 import logging
 import herokutl
 
 from herokutl.errors import WebpageMediaEmptyError
 from herokutl.types import InputMediaWebPage
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 from herokutl.utils import get_display_name
 from .. import loader, utils, version
 import platform as lib_platform
@@ -221,7 +222,10 @@ class NexorsInfoMod(loader.Module):
         providers = self._get_placeholder_providers(template_key)
         data = utils.LazyPlaceholderData(providers)
         for name in required & providers.keys():
-            data[name]
+            if name == "git_status":
+                data[name] = await asyncio.to_thread(utils.get_git_status)
+            else:
+                data[name]
 
         if "ping" in required:
             data["ping"] = round((time.perf_counter_ns() - start) / 10**6, 3)

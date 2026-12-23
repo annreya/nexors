@@ -8,6 +8,7 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
+import asyncio
 import contextlib
 import getpass
 import html
@@ -18,7 +19,7 @@ import random
 import re
 import time
 
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 from herokutl.types import InputMediaWebPage
 
 from .. import loader, main, utils
@@ -446,7 +447,7 @@ class TestMod(loader.Module):
                     message,
                     self.strings["suspended"].format(f"{time_sleep:g}"),
                 )
-                time.sleep(time_sleep)
+                await asyncio.sleep(time_sleep)
                 await utils.answer(message, self.strings["unsuspended"])
         except ValueError:
             await utils.answer(message, invalid_time)
@@ -487,7 +488,8 @@ class TestMod(loader.Module):
     async def ping(self, message: Message):
         """- Find out your userbot ping"""
         start = time.perf_counter_ns()
-        message = await utils.answer(message, self.config["ping_emoji"])
+        with contextlib.suppress(Exception):
+            await message.client.get_messages(message.chat_id, ids=message.id)
         ping_ms = round((time.perf_counter_ns() - start) / 10**6, 3)
         banner = str(self.config["banner_url"])
 
@@ -539,7 +541,6 @@ class TestMod(loader.Module):
     )
     async def uptimecmd(self, message: Message):
         """| Show Nexors uptime"""
-        message = await utils.answer(message, "…")
         await utils.answer_with_media_fallback(
             message,
             rich_message=(

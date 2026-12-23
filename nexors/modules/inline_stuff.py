@@ -16,7 +16,7 @@ import re
 import string
 import time
 
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 
 from .. import loader, main, translations, utils
 from ..inline.types import BotInlineCall, BotInlineMessage, InlineCall
@@ -272,15 +272,378 @@ class InlineStuff(loader.Module):
         body = "<br>".join(lines) if lines else ("Сессии не найдены." if not en else "No sessions found.")
         title = "Sessions" if en else "Сессии"
         hint = (
-            "Новые сессии добавляются через QR-вход: <code>.qr-login</code>."
+            "Чтобы добавить новый аккаунт, нажмите «Добавить сессию» — вход по номеру телефона с кодом из Telegram."
             if not en
-            else "New sessions are added via QR login: <code>.qr-login</code>."
+            else "Press “Add session” to log in to a new account by phone number with a Telegram code."
         )
         parts = [f"<h1>{title}</h1>", f"<blockquote>{body}<br>{hint}</blockquote>"]
         if notice:
             parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+        if uid == self._client.tg_id:
+            parts.append(
+                rich_button_row(
+                    [("Добавить сессию" if not en else "Add session", "nx:sessions:add")]
+                )
+            )
         parts.append(self._back_row("Back" if en else "Назад"))
         return "\n".join(parts)
+
+    async def _clear_pending(self, uid: int):
+        pending = self._pending.pop(uid, None)
+        if isinstance(pending, dict) and pending.get("client") is not None:
+            with contextlib.suppress(Exception):
+                await pending["client"].disconnect()
+
+    def _new_login_client(self):
+        from herokutl.sessions import MemorySession
+
+        from ..tl_cache import CustomTelegramClient
+        from ..version import __version__
+
+        return CustomTelegramClient(
+            MemorySession(),
+            main.nexors.api_token.ID,
+            main.nexors.api_token.HASH,
+            connection=main.nexors.conn,
+            proxy=main.nexors.proxy,
+            connection_retries=None,
+            device_model=main.get_app_name(),
+            system_version="Windows 10",
+            app_version=".".join(map(str, __version__)) + " x64",
+            lang_code="en",
+            system_lang_code="en-US",
+        )
+
+    async def _send_bot_rich(self, message, html: str):
+        with contextlib.suppress(Exception):
+            await self.inline.bot.send_rich_message(
+                message.chat_id,
+                html=html,
+                message_thread_id=getattr(message, "message_thread_id", None),
+            )
+
+    async def _finish_session_login(self, message, uid: int, client):
+        from herokutl.sessions import SQLiteSession
+
+        en = self._bot_lang(uid) == "en"
+        try:
+            me = await client.get_me()
+            if not me:
+                raise RuntimeError("Session is not authorized")
+            session = SQLiteSession(os.path.join(main.SESSIONS_DIR, f"nexors-{me.id}"))
+            session.set_dc(
+                client.session.dc_id,
+                client.session.server_address,
+                client.session.port,
+            )
+            session.auth_key = client.session.auth_key
+            session.save()
+        except Exception as e:
+            logger.exception("Failed to save new session")
+            with contextlib.suppress(Exception):
+                await client.disconnect()
+            self._pending.pop(uid, None)
+            await self._send_bot_rich(
+                message,
+                ("<h1>Error</h1>" if en else "<h1>Ошибка</h1>")
+                + "<blockquote>"
+                + ("Failed to save session: " if en else "Не удалось сохранить сессию: ")
+                + utils.escape_html(str(e) or type(e).__name__)
+                + "</blockquote>\n"
+                + rich_button_row(
+                    [("Sessions" if en else "К сессиям", "nx:sessions")]
+                ),
+            )
+            return
+
+        with contextlib.suppress(Exception):
+            await client.disconnect()
+        self._pending.pop(uid, None)
+        name = " ".join(
+            part
+            for part in (
+                getattr(me, "first_name", "") or "",
+                getattr(me, "last_name", "") or "",
+            )
+            if part
+        )
+        username = getattr(me, "username", "") or ""
+        label = (
+            f"{name} (@{username})"
+            if name and username
+            else (f"@{username}" if username else name or str(me.id))
+        )
+        html = (
+            ("<h1>Session added</h1>" if en else "<h1>Сессия добавлена</h1>")
+            + "<blockquote>"
+            + ("Account: " if en else "Аккаунт: ")
+            + f"<code>{me.id}</code> — {utils.escape_html(label)}"
+            + "<br>"
+            + (
+                "Restart the userbot to activate it."
+                if en
+                else "Перезагрузите юзербот, чтобы новая сессия заработала."
+            )
+            + "</blockquote>\n"
+            + rich_button_row(
+                [
+                    ("Restart" if en else "Перезагрузить", "upd:restart:0"),
+                    ("Later" if en else "Позже", "nx:sessions"),
+                ]
+            )
+        )
+        await self._send_bot_rich(message, html)
+
+    async def _handle_session_input(self, message, uid: int, text: str):
+        pending = self._pending.get(uid) or {}
+        kind = pending.get("kind")
+        en = self._bot_lang(uid) == "en"
+        raw = (text or "").strip()
+        thread = getattr(message, "message_thread_id", None)
+        with contextlib.suppress(Exception):
+            await message.delete()
+
+        async def reply(html: str):
+            with contextlib.suppress(Exception):
+                await self.inline.bot.send_rich_message(
+                    message.chat_id,
+                    html=html,
+                    message_thread_id=thread,
+                )
+
+        if kind == "session_phone":
+            from herokutl.errors import FloodWaitError, PhoneNumberInvalidError
+            from herokutl.utils import parse_phone
+
+            from .._internal import register_secret
+
+            try:
+                phone = parse_phone(raw.replace(" ", ""))
+            except Exception:
+                phone = None
+            if not phone:
+                await reply(
+                    (
+                        "<h1>Phone number</h1><blockquote>Could not parse the number. "
+                        "Send it like <code>+79991234567</code>.</blockquote>"
+                        if en
+                        else "<h1>Номер телефона</h1><blockquote>Не удалось распознать номер. "
+                        "Отправьте его в формате <code>+79991234567</code>.</blockquote>"
+                    )
+                    + "\n"
+                    + rich_button_row([("Sessions" if en else "К сессиям", "nx:sessions")])
+                )
+                return
+
+            client = self._new_login_client()
+            try:
+                await client.connect()
+                await client.send_code_request(phone)
+            except PhoneNumberInvalidError:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                await reply(
+                    (
+                        "<h1>Phone number</h1><blockquote>Telegram rejected this number. "
+                        "Send it again like <code>+79991234567</code>.</blockquote>"
+                        if en
+                        else "<h1>Номер телефона</h1><blockquote>Telegram отклонил этот номер. "
+                        "Отправьте его ещё раз в формате <code>+79991234567</code>.</blockquote>"
+                    )
+                    + "\n"
+                    + rich_button_row([("Sessions" if en else "К сессиям", "nx:sessions")])
+                )
+                return
+            except FloodWaitError as e:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                await reply(
+                    f"<h1>FloodWait</h1><blockquote>{utils.escape_html(str(e))}</blockquote>"
+                )
+                return
+            except Exception as e:
+                logger.exception("Failed to send login code")
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                await reply(
+                    ("<h1>Error</h1>" if en else "<h1>Ошибка</h1>")
+                    + "<blockquote>"
+                    + utils.escape_html(str(e) or type(e).__name__)
+                    + "</blockquote>"
+                )
+                return
+
+            register_secret(phone)
+            self._pending[uid] = {
+                "kind": "session_code",
+                "client": client,
+                "phone": phone,
+            }
+            await reply(
+                (
+                    "<h1>Code sent</h1><blockquote>Enter the 5-digit code from Telegram.</blockquote>"
+                    if en
+                    else "<h1>Код отправлен</h1><blockquote>Введите 5-значный код из Telegram.</blockquote>"
+                )
+            )
+            return
+
+        if kind == "session_code":
+            from herokutl.errors import (
+                FloodWaitError,
+                PhoneCodeExpiredError,
+                PhoneCodeInvalidError,
+                SessionPasswordNeededError,
+            )
+
+            from .._internal import register_secret
+
+            code = raw.replace(" ", "").replace("-", "")
+            if len(code) != 5 or not code.isdigit():
+                await reply(
+                    (
+                        "<h1>Code</h1><blockquote>The code must contain 5 digits. Enter it again.</blockquote>"
+                        if en
+                        else "<h1>Код</h1><blockquote>Код должен состоять из 5 цифр. Введите его ещё раз.</blockquote>"
+                    )
+                )
+                return
+
+            register_secret(code)
+            client = pending.get("client")
+            phone = pending.get("phone")
+            if client is None or not phone:
+                self._pending.pop(uid, None)
+                await reply(
+                    (
+                        "<h1>Error</h1><blockquote>The login session was lost. Start again.</blockquote>"
+                        if en
+                        else "<h1>Ошибка</h1><blockquote>Сессия входа потеряна. Начните заново.</blockquote>"
+                    )
+                    + "\n"
+                    + rich_button_row([("Sessions" if en else "К сессиям", "nx:sessions")])
+                )
+                return
+
+            try:
+                await client.sign_in(phone, code=code)
+            except SessionPasswordNeededError:
+                self._pending[uid] = {
+                    "kind": "session_2fa",
+                    "client": client,
+                    "phone": phone,
+                }
+                await reply(
+                    (
+                        "<h1>2FA</h1><blockquote>Two-step verification is enabled. Send your password.</blockquote>"
+                        if en
+                        else "<h1>2FA</h1><blockquote>Включена двухэтапная аутентификация. Отправьте пароль.</blockquote>"
+                    )
+                )
+                return
+            except PhoneCodeInvalidError:
+                await reply(
+                    (
+                        "<h1>Code</h1><blockquote>Invalid code. Enter it again.</blockquote>"
+                        if en
+                        else "<h1>Код</h1><blockquote>Неверный код. Введите его ещё раз.</blockquote>"
+                    )
+                )
+                return
+            except PhoneCodeExpiredError:
+                with contextlib.suppress(Exception):
+                    await client.send_code_request(phone)
+                await reply(
+                    (
+                        "<h1>Code</h1><blockquote>The code expired, a new one was sent. Enter the new code.</blockquote>"
+                        if en
+                        else "<h1>Код</h1><blockquote>Код истёк, отправлен новый. Введите новый код.</blockquote>"
+                    )
+                )
+                return
+            except FloodWaitError as e:
+                await reply(
+                    f"<h1>FloodWait</h1><blockquote>{utils.escape_html(str(e))}</blockquote>"
+                )
+                return
+            except Exception as e:
+                logger.exception("Failed to sign in with code")
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                self._pending.pop(uid, None)
+                await reply(
+                    ("<h1>Error</h1>" if en else "<h1>Ошибка</h1>")
+                    + "<blockquote>"
+                    + utils.escape_html(str(e) or type(e).__name__)
+                    + "</blockquote>"
+                )
+                return
+
+            await self._finish_session_login(message, uid, client)
+            return
+
+        if kind == "session_2fa":
+            from herokutl.errors import FloodWaitError, PasswordHashInvalidError
+
+            from .._internal import register_secret
+
+            if not raw:
+                await reply(
+                    (
+                        "<h1>2FA</h1><blockquote>Send your password.</blockquote>"
+                        if en
+                        else "<h1>2FA</h1><blockquote>Отправьте пароль.</blockquote>"
+                    )
+                )
+                return
+
+            register_secret(raw)
+            client = pending.get("client")
+            phone = pending.get("phone")
+            if client is None or not phone:
+                self._pending.pop(uid, None)
+                await reply(
+                    (
+                        "<h1>Error</h1><blockquote>The login session was lost. Start again.</blockquote>"
+                        if en
+                        else "<h1>Ошибка</h1><blockquote>Сессия входа потеряна. Начните заново.</blockquote>"
+                    )
+                    + "\n"
+                    + rich_button_row([("Sessions" if en else "К сессиям", "nx:sessions")])
+                )
+                return
+
+            try:
+                await client.sign_in(phone, password=raw)
+            except PasswordHashInvalidError:
+                await reply(
+                    (
+                        "<h1>2FA</h1><blockquote>Invalid password. Try again.</blockquote>"
+                        if en
+                        else "<h1>2FA</h1><blockquote>Неверный пароль. Попробуйте ещё раз.</blockquote>"
+                    )
+                )
+                return
+            except FloodWaitError as e:
+                await reply(
+                    f"<h1>FloodWait</h1><blockquote>{utils.escape_html(str(e))}</blockquote>"
+                )
+                return
+            except Exception as e:
+                logger.exception("Failed to sign in with 2FA")
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                self._pending.pop(uid, None)
+                await reply(
+                    ("<h1>Error</h1>" if en else "<h1>Ошибка</h1>")
+                    + "<blockquote>"
+                    + utils.escape_html(str(e) or type(e).__name__)
+                    + "</blockquote>"
+                )
+                return
+
+            await self._finish_session_login(message, uid, client)
+            return
 
     def _bot_panel(self, uid: int, notice: str = "") -> str:
         en = self._bot_lang(uid) == "en"
@@ -917,7 +1280,27 @@ class InlineStuff(loader.Module):
             return
 
         if action == "sessions":
+            sub = parts[2] if len(parts) > 2 else ""
+            if sub == "add":
+                if uid != self._client.tg_id:
+                    await answer(
+                        "Добавлять сессии может только владелец", alert=True
+                    )
+                    return
+                await answer()
+                await self._clear_pending(uid)
+                self._pending[uid] = {"kind": "session_phone"}
+                html = (
+                    "<h1>Добавление сессии</h1>"
+                    "<blockquote>Отправьте номер телефона в формате "
+                    "<code>+79991234567</code>. Код придёт в Telegram на этот номер.</blockquote>\n"
+                    + rich_button_row([("Назад", "nx:sessions")])
+                )
+                with contextlib.suppress(Exception):
+                    await call.edit(rich_message=html)
+                return
             await answer()
+            await self._clear_pending(uid)
             with contextlib.suppress(Exception):
                 await call.edit(rich_message=self._sessions_panel(uid))
             return
@@ -1009,7 +1392,7 @@ class InlineStuff(loader.Module):
             return
 
         if text.startswith(("/start", "/menu", "/settings")):
-            self._pending.pop(uid, None)
+            await self._clear_pending(uid)
             cfg_module = self.lookup("NexorsConfigMod")
             if cfg_module is not None and hasattr(cfg_module, "_bot_pending"):
                 cfg_module._bot_pending.pop(uid, None)
@@ -1024,10 +1407,14 @@ class InlineStuff(loader.Module):
 
         pending = self._pending.get(uid)
         if pending:
-            if pending.get("kind") == "prefix":
+            kind = pending.get("kind")
+            if kind in {"session_phone", "session_code", "session_2fa"}:
+                await self._handle_session_input(message, uid, text)
+                return
+            if kind == "prefix":
                 await self._apply_prefix_text(message, uid, text)
                 return
-            if pending.get("kind") == "owner_add":
+            if kind == "owner_add":
                 await self._apply_owner_add(message, uid, text)
                 return
 

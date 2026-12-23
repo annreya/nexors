@@ -12,6 +12,7 @@
 
 __version__ = (0, 1)
 
+import asyncio
 import os
 
 NO_GIT = os.environ.get("NEXORS_NO_GIT") == "1"
@@ -54,16 +55,18 @@ async def check_branch(me_id: int, allowed_ids: list[int] | None, self):
             if me_id in allowed_ids:
                 return
 
-            branch_name = get_branch_name(repo_path)
-            is_ancestor = check_commit_ancestor(repo, branch_name)
+            branch_name = await asyncio.to_thread(get_branch_name, repo_path)
+            is_ancestor = await asyncio.to_thread(
+                check_commit_ancestor, repo, branch_name
+            )
             if is_ancestor is not False:
                 return
     except Exception:
         return
 
     try:
-        reset_to_master(repo_path)
-        restore_worktree(repo_path)
+        await asyncio.to_thread(reset_to_master, repo_path)
+        await asyncio.to_thread(restore_worktree, repo_path)
         self.client.log_out()
     except Exception:
         pass

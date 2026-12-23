@@ -23,7 +23,8 @@ from urllib.parse import urlparse
 
 import grapheme
 from herokutl.errors.rpcerrorlist import ChatSendInlineForbiddenError
-from herokutl.tl.types import InputGeoPoint, Message
+from herokutl.tl.custom import Message
+from herokutl.tl.types import InputGeoPoint
 
 from .. import main, utils
 from .._internal import tag_client_id

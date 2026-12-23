@@ -16,7 +16,7 @@ import os
 import re
 from pathlib import Path
 
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 
 from .. import loader, main, utils
 from ..inline.types import BotInlineCall, InlineCall

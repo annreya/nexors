@@ -1325,7 +1325,7 @@ class LoaderMod(loader.Module):
 
         if any(
             line.replace(" ", "") == "#scope:ffmpeg" for line in doc.splitlines()
-        ) and os.system("ffmpeg -version 1>/dev/null 2>/dev/null"):
+        ) and shutil.which("ffmpeg") is None:
             logger.error(
                 "Module %s requires ffmpeg, but ffmpeg is not installed",
                 module_label,

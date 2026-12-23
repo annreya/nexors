@@ -26,6 +26,7 @@ import traceback
 import herokutl
 from herokutl import events
 from herokutl.errors import FloodWaitError, RPCError
+from herokutl.tl.custom import Message as CustomMessage
 from herokutl.tl.functions.messages import SaveDraftRequest
 from herokutl.tl.types import (
     InputReplyToMessage,
@@ -990,7 +991,11 @@ class CommandDispatcher:
         :param func: The function to handle.
         :return: The reason for the tag to fail.
         """
-        m = event if isinstance(event, Message) else getattr(event, "message", event)
+        m = (
+            event
+            if isinstance(event, CustomMessage)
+            else getattr(event, "message", event)
+        )
 
         if getattr(func, "no_commands", False) and await self._handle_command(
             event, watcher=True
@@ -1028,7 +1033,7 @@ class CommandDispatcher:
 
             if (
                 modname in bl
-                and isinstance(message, Message)
+                and isinstance(message, CustomMessage)
                 and (
                     "*" in bl[modname]
                     or chat_id in bl[modname]
@@ -1076,11 +1081,16 @@ class CommandDispatcher:
         exception_handler: Callable,
         *args,
     ):
-        if getattr(exception_handler, "__name__", "") == "command_exc":
+        is_command = getattr(exception_handler, "__name__", "") == "command_exc"
+        original_text = None
+        if is_command:
             try:
                 setattr(message, "_nexors_command", True)
             except Exception:
                 pass
+            original_text = getattr(message, "raw_text", None)
+            if original_text is None:
+                original_text = getattr(message, "message", None)
         module = getattr(func, "__self__", None)
         if module is not None:
             if getattr(module, "_unloading", False):
@@ -1095,3 +1105,15 @@ class CommandDispatcher:
         finally:
             if module is not None:
                 module._managed_tasks.discard(asyncio.current_task())
+            try:
+                if is_command and isinstance(message, CustomMessage):
+                    current_text = getattr(message, "raw_text", None)
+                    if current_text is None:
+                        current_text = getattr(message, "message", None)
+                    # Keep the message when the command edited it in place
+                    # (e.g. error output or settings commands); remove the
+                    # original command only when a new response was sent.
+                    if current_text == original_text:
+                        await message.delete()
+            except Exception:
+                pass
