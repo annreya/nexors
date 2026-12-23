@@ -505,7 +505,14 @@ class TelegramLogsHandler(logging.Handler):
 
         await call.edit(chunks[0])
 
-        thread_id = call.message.message_thread_id
+        thread_id = getattr(call.message, "message_thread_id", None)
+        if not thread_id:
+            for client_id, mod in self._mods.items():
+                if getattr(mod, "logchat", None) == call.chat_id:
+                    thread_id = await self.get_logs_topic_id_by_client(client_id)
+                    break
+        if not thread_id and self._mods:
+            thread_id = await self.get_logs_topic_id_by_client(next(iter(self._mods)))
 
         for chunk in chunks[1:]:
             await bot.send_message(

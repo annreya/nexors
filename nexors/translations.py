@@ -195,8 +195,8 @@ class BaseTranslator:
             data = self._get_module_pack_raw(content)
             if data is None:
                 logger.warning("Invalid module translation pack from %s", pack_url)
-        except Exception:
-            logger.exception("Unable to decode %s", pack_url)
+        except Exception as exc:
+            logger.warning("Unable to fetch module translations %s: %s", pack_url, exc)
             data = None
             content = None
 

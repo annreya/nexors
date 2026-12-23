@@ -176,7 +176,7 @@ def fetch_text(url, *, auth=None, trusted_url=None, max_size=5 * 1024 * 1024):
                 url,
                 auth=auth_for_url(url, auth, trusted_url),
                 allow_redirects=False,
-                timeout=(5, 15),
+                timeout=(10, 30),
                 stream=True,
             ) as response:
                 if response.is_redirect:
