@@ -10,6 +10,7 @@
 
 import contextlib
 import logging
+import os
 import random
 import re
 import string
@@ -239,6 +240,47 @@ class InlineStuff(loader.Module):
 
     def _bot_commands_enabled(self) -> bool:
         return bool(self._bot_modules())
+
+    def _sessions_panel(self, uid: int, notice: str = "") -> str:
+        en = self._bot_lang(uid) == "en"
+        try:
+            files = sorted(
+                name
+                for name in os.listdir(main.SESSIONS_DIR)
+                if name.startswith("nexors-")
+                and name.endswith(".session")
+                and "-bot-" not in name
+            )
+        except Exception:
+            files = []
+        active = []
+        for client in getattr(self, "allclients", []) or []:
+            cid = getattr(client, "tg_id", None) or getattr(client, "_tg_id", None)
+            if cid:
+                active.append(str(cid))
+        lines = []
+        if active:
+            lines.append(
+                ("Активные аккаунты: " if not en else "Active accounts: ")
+                + ", ".join(f"<code>{utils.escape_html(x)}</code>" for x in active)
+            )
+        if files:
+            lines.append(
+                ("Файлы сессий: " if not en else "Session files: ")
+                + "<br>".join(f"<code>{utils.escape_html(name)}</code>" for name in files)
+            )
+        body = "<br>".join(lines) if lines else ("Сессии не найдены." if not en else "No sessions found.")
+        title = "Sessions" if en else "Сессии"
+        hint = (
+            "Новые сессии добавляются через QR-вход: <code>.qr-login</code>."
+            if not en
+            else "New sessions are added via QR login: <code>.qr-login</code>."
+        )
+        parts = [f"<h1>{title}</h1>", f"<blockquote>{body}<br>{hint}</blockquote>"]
+        if notice:
+            parts.append(f"<blockquote>{utils.escape_html(notice)}</blockquote>")
+        parts.append(self._back_row("Back" if en else "Назад"))
+        return "\n".join(parts)
 
     def _bot_panel(self, uid: int, notice: str = "") -> str:
         en = self._bot_lang(uid) == "en"
@@ -874,10 +916,10 @@ class InlineStuff(loader.Module):
                 await call.edit(rich_message=await self._owners_html(uid))
             return
 
-        if action == "bot":
+        if action == "sessions":
             await answer()
             with contextlib.suppress(Exception):
-                await call.edit(rich_message=self._bot_panel(uid))
+                await call.edit(rich_message=self._sessions_panel(uid))
             return
 
         if action == "restart":

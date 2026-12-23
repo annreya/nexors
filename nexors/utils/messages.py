@@ -898,7 +898,7 @@ BOT_UI = {
         "bot_mode_on": "Команды через бота",
         "bot_mode_off": "Команды через юзербота",
         "config": "Конфигурация",
-        "bot": "Бот",
+        "sessions": "Сессии",
         "language": "Язык",
         "prefix": "Префикс",
         "backups": "Бэкапы",
@@ -919,7 +919,7 @@ BOT_UI = {
         "bot_mode_on": "Commands via bot",
         "bot_mode_off": "Commands via userbot",
         "config": "Configuration",
-        "bot": "Bot",
+        "sessions": "Sessions",
         "language": "Language",
         "prefix": "Prefix",
         "backups": "Backups",
@@ -958,7 +958,7 @@ def bot_settings_root(
         rich_button_row(
             [
                 (t["config"], "nx:cfg"),
-                (t["bot"], "nx:bot"),
+                (t["sessions"], "nx:sessions"),
             ]
         ),
         rich_button_row(
