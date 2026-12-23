@@ -451,7 +451,6 @@ class TestMod(loader.Module):
         except ValueError:
             await utils.answer(message, invalid_time)
 
-    PING_ALERT_TEXT = "нехуй сука трогать"
     PING_PAD = "\u00a0\u00a0\u00a0"
 
     def _ping_html(self, ping_ms: float) -> str:
@@ -463,46 +462,16 @@ class TestMod(loader.Module):
                     f"{self.PING_PAD}Аптайм: {utils.formatted_uptime()}{self.PING_PAD}",
                     "pg:uptime",
                 ),
-                (f"{self.PING_PAD}Не нажимать{self.PING_PAD}", "pg:no"),
             )
         )
 
-    def _ping_has_access(self, uid) -> bool:
-        if not uid:
-            return False
-        if uid == getattr(self._client, "tg_id", None):
-            return True
-        security = getattr(
-            getattr(self._client, "dispatcher", None), "security", None
-        )
-        owners = getattr(security, "_owner", None) or []
-        return uid in owners
-
-    @loader.callback_handler(ignore_security=True)
+    @loader.callback_handler()
     async def ping_callback(self, call: InlineCall | BotInlineCall):
         raw = call.data
         if isinstance(raw, (bytes, bytearray)):
             raw = raw.decode("utf-8", errors="ignore")
         data = decode_button_data(raw)
         if not data.startswith("pg:"):
-            return
-
-        uid = getattr(call, "sender_id", None) or getattr(
-            getattr(call, "from_user", None), "id", None
-        )
-        has_access = self._ping_has_access(uid)
-
-        if data == "pg:no":
-            with contextlib.suppress(Exception):
-                if has_access:
-                    await call.answer()
-                else:
-                    await call.answer(self.PING_ALERT_TEXT, show_alert=True)
-            return
-
-        if not has_access:
-            with contextlib.suppress(Exception):
-                await call.answer(self.PING_ALERT_TEXT, show_alert=True)
             return
 
         start = time.perf_counter_ns()
