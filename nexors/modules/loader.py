@@ -2935,13 +2935,25 @@ class LoaderMod(loader.Module):
             self._db.set(loader.__name__, "secure_boot", False)
             self._secure_boot = True
         else:
-            for name, url in todo.items():
+            async def _load_one(name, url):
                 module_started = time.perf_counter()
-                if await self._load_cached_module(url, name):
-                    updates[name] = url
+                ok = await self._load_cached_module(url, name)
                 elapsed = time.perf_counter() - module_started
                 if elapsed >= 1:
                     logger.debug("Module %s initialization took %.2fs", name, elapsed)
+                return name, url, ok
+
+            results = await asyncio.gather(
+                *(_load_one(name, url) for name, url in todo.items()),
+                return_exceptions=True,
+            )
+            for result in results:
+                if isinstance(result, Exception):
+                    logger.warning("Module startup failed: %s", result)
+                    continue
+                name, url, ok = result
+                if ok:
+                    updates[name] = url
 
             self.update_modules_in_db()
 
