@@ -568,31 +568,40 @@ class Utils(InlineUnit):
             unit_id = call.unit_id
 
         unit = self._units.get(unit_id) or {}
-
-        chat_id = (
-            chat_id
-            or unit.get("chat")
-            or getattr(call, "chat_id", None)
-            or getattr(getattr(getattr(call, "message", None), "chat", None), "id", None)
-        )
-        message_id = (
-            message_id
-            or unit.get("message_id")
-            or getattr(call, "message_id", None)
-            or getattr(getattr(call, "message", None), "id", None)
-        )
-        if not (chat_id and message_id):
+        message_obj = unit.get("message")
+        chat_candidates = []
+        for candidate in (
+            chat_id,
+            getattr(call, "chat_id", None),
+            getattr(message_obj, "chat_id", None),
+            unit.get("chat"),
+            getattr(getattr(getattr(call, "message", None), "chat", None), "id", None),
+        ):
+            if candidate and candidate not in chat_candidates:
+                chat_candidates.append(candidate)
+        message_candidates = []
+        for candidate in (
+            message_id,
+            unit.get("message_id"),
+            getattr(call, "message_id", None),
+            getattr(getattr(call, "message", None), "id", None),
+        ):
+            if candidate and candidate not in message_candidates:
+                message_candidates.append(candidate)
+        if not chat_candidates or not message_candidates:
             return False
-        for client in (self._client, getattr(self, "_bot_client", None)):
-            if client is None:
-                continue
-            try:
-                await client.delete_messages(chat_id, message_id)
-                return True
-            except Exception:
-                logger.debug(
-                    "Failed to delete unit message %s", unit_id, exc_info=True
-                )
+        for candidate_chat in chat_candidates:
+            for candidate_message in message_candidates:
+                for client in (self._client, getattr(self, "_bot_client", None)):
+                    if client is None:
+                        continue
+                    try:
+                        await client.delete_messages(candidate_chat, candidate_message)
+                        return True
+                    except Exception:
+                        logger.debug(
+                            "Failed to delete unit message %s", unit_id, exc_info=True
+                        )
         return False
 
     async def _unload_unit(self: "InlineManager", unit_id: str) -> bool:

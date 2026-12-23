@@ -64,26 +64,18 @@ class InlineMessage:
         )
 
     async def delete(self) -> bool:
-        entity = self._units.get(self.unit_id)
-        if not entity:
-            if hasattr(self, "original_call"):
-                if await self.inline_manager._delete_unit_message(
-                    self,
-                    unit_id=self.unit_id,
-                    chat_id=getattr(self, "chat_id", None),
-                    message_id=getattr(self, "message_id", None),
-                ):
-                    return await self.original_call.answer("")
-                return False
-            return False
-
-        await self.inline_manager._client.delete_messages(
-            entity.get("chat"),
-            entity.get("message_id"),
+        deleted = await self.inline_manager._delete_unit_message(
+            self,
+            unit_id=self.unit_id,
+            chat_id=getattr(self, "chat_id", None),
+            message_id=getattr(self, "message_id", None),
         )
         if hasattr(self, "original_call"):
-            return await self.original_call.answer("")
-        return True
+            try:
+                await self.original_call.answer("")
+            except Exception:
+                pass
+        return deleted
 
     async def unload(self) -> bool:
         return await self.inline_manager._unload_unit(unit_id=self.unit_id)
