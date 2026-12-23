@@ -369,6 +369,42 @@ class Events(InlineUnit):
         if not query:
             return
 
+        switch_query = query.split()[0]
+        switch_entry = getattr(self, "_switch_map", {}).get(switch_query)
+        if switch_entry and chosen_inline_query.user_id in [self._me] + (
+            self._client.dispatcher.security._owner
+        ) + switch_entry.get("always_allow", []):
+            typed_query = (
+                query.split(maxsplit=1)[1] if len(query.split()) > 1 else ""
+            )
+
+            class RichChosenInlineCall:
+                data = b""
+                chat_id = None
+                message_id = None
+
+                def __init__(self, update):
+                    self.id = update.id
+                    self.sender_id = update.user_id
+                    self.query = update
+                    self.query.msg_id = update.msg_id
+
+                async def answer(self, *args, **kwargs):
+                    return None
+
+            try:
+                return await switch_entry["handler"](
+                    InlineCall(
+                        RichChosenInlineCall(chosen_inline_query), self, None
+                    ),
+                    typed_query,
+                    *switch_entry.get("args", ()),
+                    **switch_entry.get("kwargs", {}),
+                )
+            except Exception:
+                logger.exception("Exception while running rich switch watcher!")
+                return
+
         for unit_id, unit in self._units.items():
             if (
                 unit_id == query

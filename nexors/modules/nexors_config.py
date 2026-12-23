@@ -10,20 +10,27 @@
 
 import ast
 import contextlib
+import copy
 import difflib
 import functools
+import html as _html_stdlib
 import inspect
 import logging
 import typing
 from math import ceil
 
-from herokutl.tl.types import Message
+from herokutl.tl.custom import Message
 from herokutl.extensions import html
 
 from .. import loader, translations, utils
 from ..inline.types import BotInlineCall, InlineCall
 from ..types import NexorsReplyMarkup
-from ..utils.design import decode_button_data, rich_button, rich_button_row
+from ..utils.design import (
+    decode_button_data,
+    rich_button,
+    rich_button_row,
+    rich_switch_button,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +70,47 @@ class _InlineFormDraft:
         self.kwargs = kwargs
 
 
+class _RichCall:
+    """Proxy that renders config edits as rich messages in the same chat."""
+
+    def __init__(self, config_mod: "NexorsConfigMod", call):
+        object.__setattr__(self, "_config_mod", config_mod)
+        object.__setattr__(self, "_call", call)
+
+    def __getattr__(self, name):
+        return getattr(self._call, name)
+
+    async def answer(self, *args, **kwargs):
+        return await self._call.answer(*args, **kwargs)
+
+    async def delete(self, *args, **kwargs):
+        return await self._call.delete(*args, **kwargs)
+
+    async def edit(self, text=None, reply_markup=None, *args, **kwargs):
+        config_mod = self._config_mod
+        call = self._call
+        rich_message = kwargs.pop("rich_message", None)
+        if rich_message is not None:
+            return await call.edit(
+                rich_message=rich_message,
+                reply_markup=kwargs.pop("reply_markup", None) or [],
+                **kwargs,
+            )
+        if text is None:
+            text = kwargs.pop("text", "")
+        if reply_markup is None and args:
+            reply_markup = args[0]
+        elif reply_markup is None:
+            reply_markup = kwargs.pop("reply_markup", None)
+        return await config_mod._edit_rich_target(
+            call,
+            config_mod._rich_render(text or "", reply_markup),
+        )
+
+    async def unload(self, *args, **kwargs):
+        return await self._call.unload(*args, **kwargs)
+
+
 @loader.tds
 class NexorsConfigMod(loader.Module):
     """Interactive configurator for Nexors Userbot"""
@@ -80,6 +128,115 @@ class NexorsConfigMod(loader.Module):
         )
         self._bot_pending: dict[int, dict[str, typing.Any]] = {}
         self._bot_tokens: dict[str, tuple[str, str, typing.Any]] = {}
+
+    def _rich_markup_html(self, markup) -> str:
+        if not markup:
+            return ""
+        rows = copy.deepcopy(self.inline._normalize_markup(markup))
+        for row in rows:
+            for button in row:
+                if not isinstance(button, dict):
+                    continue
+                if "callback" in button:
+                    original = button["callback"]
+                    if not getattr(original, "__nexors_rich_wrapped__", False):
+                        async def wrapped(call, *args, __orig=original, **kwargs):
+                            return await __orig(
+                                _RichCall(self, call), *args, **kwargs
+                            )
+
+                        wrapped.__nexors_rich_wrapped__ = True
+                        button["callback"] = wrapped
+                if "handler" in button:
+                    original = button["handler"]
+                    async def wrapped_handler(call, *args, __orig=original, **kwargs):
+                        return await __orig(
+                            _RichCall(self, call), *args, **kwargs
+                        )
+
+                    button["handler"] = wrapped_handler
+
+        if not self.inline.generate_markup(rows):
+            return ""
+
+        html_rows = []
+        for row in rows:
+            parts = []
+            for button in row:
+                if not isinstance(button, dict):
+                    continue
+                label = str(button.get("text", ""))
+                if button.get("_callback_data"):
+                    parts.append(rich_button(label, button["_callback_data"]))
+                elif "url" in button and utils.check_url(str(button["url"])):
+                    url = _html_stdlib.escape(str(button["url"]), quote=True)
+                    parts.append(
+                        f'<tg-button type="url" url="{url}">'
+                        f'{utils.escape_html(label)}</tg-button>'
+                    )
+                elif "input" in button and button.get("_switch_query"):
+                    switch_query = button["_switch_query"]
+                    args = button.get("args", ())
+                    self.inline._switch_map[switch_query] = {
+                        "handler": button.get("handler"),
+                        "args": tuple(args)
+                        if isinstance(args, (list, tuple))
+                        else (),
+                        "kwargs": dict(button.get("kwargs", {}) or {}),
+                        "always_allow": list(button.get("always_allow", []) or []),
+                    }
+                    parts.append(rich_switch_button(label, f"{switch_query} "))
+                elif "switch_inline_query_current_chat" in button:
+                    parts.append(
+                        rich_switch_button(
+                            label, button["switch_inline_query_current_chat"]
+                        )
+                    )
+                elif "data" in button:
+                    parts.append(rich_button(label, str(button["data"])))
+            if parts:
+                html_rows.append("<tg-button-row>" + "".join(parts) + "</tg-button-row>")
+        return "\n".join(html_rows)
+
+    def _rich_render(self, text: str | None, markup) -> str:
+        body = (text or "").strip()
+        buttons = self._rich_markup_html(markup)
+        if body and buttons:
+            return f"{body}\n{buttons}"
+        return body or buttons
+
+    async def _edit_rich_target(self, call, html: str):
+        target = call._call if isinstance(call, _RichCall) else call
+        if isinstance(target, (InlineCall, BotInlineCall)):
+            try:
+                return await target.edit(rich_message=html, reply_markup=[])
+            except Exception:
+                logger.debug("Rich config edit failed", exc_info=True)
+        if isinstance(target, Message):
+            return await utils.answer_with_media_fallback(
+                target, rich_message=html, send_rich_new=True
+            )
+        if hasattr(target, "edit"):
+            return await target.edit(rich_message=html, reply_markup=[])
+        return None
+
+    async def _close_rich_target(self, call):
+        target = call._call if isinstance(call, _RichCall) else call
+        if isinstance(target, BotInlineCall):
+            with contextlib.suppress(Exception):
+                await self.inline.bot.delete_message(
+                    target.chat_id, target.message_id
+                )
+                return
+        with contextlib.suppress(Exception):
+            deleted = await target.delete()
+            if deleted:
+                return
+        with contextlib.suppress(Exception):
+            if getattr(target, "inline_message_id", None):
+                await target.edit(
+                    rich_message="<p>Меню закрыто.</p>", reply_markup=[]
+                )
 
     @staticmethod
     def prep_value(value: typing.Any) -> typing.Any:
@@ -1470,7 +1627,10 @@ class NexorsConfigMod(loader.Module):
             ]
         )
 
-        return f"<p>{self.strings['choose_core']}</p>\n{self._rich_buttons_html(rows)}"
+        return (
+            f"<p>{self.strings['choose_core']}</p>\n"
+            f"{self._rich_markup_html(rows) or self._rich_buttons_html(rows)}"
+        )
 
     def _bot_display_name(self, obj):
         try:
@@ -1912,20 +2072,7 @@ class NexorsConfigMod(loader.Module):
         return True
 
     async def _open_standard_form(self, call, text: str, markup):
-        if isinstance(call, BotInlineCall):
-            try:
-                await call.edit(text, reply_markup=markup)
-                return
-            except Exception:
-                logger.debug(
-                    "Bot-panel in-place config edit failed, falling back",
-                    exc_info=True,
-                )
-
-        chat_id = getattr(call, "chat_id", None) or self._client.tg_id
-        with contextlib.suppress(Exception):
-            await self._client.delete_messages(chat_id, call.message_id)
-        await self.inline.form(text, chat_id, reply_markup=markup)
+        await self._edit_rich_target(call, self._rich_render(text, markup))
 
     async def _cfg_rich_action(
         self, call: InlineCall, kind: str, value: str | None = None
@@ -1934,13 +2081,7 @@ class NexorsConfigMod(loader.Module):
             await call.answer()
 
         if kind == "close":
-            if isinstance(call, BotInlineCall):
-                with contextlib.suppress(Exception):
-                    await self.inline.bot.delete_message(call.chat_id, call.message_id)
-                return
-            chat_id = getattr(call, "chat_id", None) or self._client.tg_id
-            with contextlib.suppress(Exception):
-                await self._client.delete_messages(chat_id, call.message_id)
+            await self._close_rich_target(call)
             return
 
         if kind == "core":
@@ -1954,15 +2095,16 @@ class NexorsConfigMod(loader.Module):
         else:
             return
 
-        await self._open_standard_form(call, text, markup)
+        await self._edit_rich_target(call, self._rich_render(text, markup))
 
     async def inline__choose_category(self, call: Message | InlineCall):
+        target = call._call if isinstance(call, _RichCall) else call
         try:
             html = self._render_choose_category_rich()
-            if isinstance(call, Message):
+            if isinstance(target, Message):
                 sent = await self.inline.form(
                     "nexors",
-                    message=call,
+                    message=target,
                     rich_message=html,
                     reply_markup=[],
                     silent=True,
@@ -1970,11 +2112,12 @@ class NexorsConfigMod(loader.Module):
                 )
                 if sent:
                     return sent
-            elif isinstance(call, (InlineCall, BotInlineCall)):
-                await call.edit(rich_message=html, reply_markup=[])
+            elif isinstance(target, (InlineCall, BotInlineCall)):
+                await self._edit_rich_target(target, html)
                 return
         except Exception:
             logger.debug("Rich config root failed, using inline form", exc_info=True)
+        call = target
 
         all_folders = self._get_all_folders()
 
@@ -2040,15 +2183,17 @@ class NexorsConfigMod(loader.Module):
         if draft.text is None:
             return
 
-        form_kwargs = dict(draft.kwargs)
-        form_kwargs.pop("inline_message_id", None)
+        html = self._rich_render(draft.text, draft.reply_markup)
+        if not html:
+            return
 
         await self.inline.form(
-            draft.text,
+            "nexors",
             message=message,
-            reply_markup=draft.reply_markup,
+            rich_message=html,
+            reply_markup=[],
             silent=True,
-            **form_kwargs,
+            ttl=600,
         )
 
     def _folder_view(self, folder: str) -> tuple[str, NexorsReplyMarkup]:
@@ -2112,7 +2257,7 @@ class NexorsConfigMod(loader.Module):
         folder: str,
     ):
         text, markup = self._folder_view(folder)
-        await call.edit(text, reply_markup=markup)
+        await self._edit_rich_target(call, self._rich_render(text, markup))
 
     def _global_config_view(
         self, obj_type: bool | str, page: int = 0
@@ -2186,7 +2331,7 @@ class NexorsConfigMod(loader.Module):
         obj_type: bool | str = False,
     ):
         text, markup = self._global_config_view(obj_type, page)
-        await call.edit(text, reply_markup=markup)
+        await self._edit_rich_target(call, self._rich_render(text, markup))
 
     @staticmethod
     def _get_config_obj_type(instance: typing.Any) -> bool | str:

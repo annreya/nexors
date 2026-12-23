@@ -230,6 +230,13 @@ class Utils(InlineUnit):
 
     async def _close_unit_handler(self: "InlineManager", call: InlineCall):
         deleted = await self._delete_unit_message(call, unit_id=call.unit_id)
+        if not deleted and getattr(call, "inline_message_id", None):
+            with contextlib.suppress(Exception):
+                await call.edit(
+                    rich_message="<p>Меню закрыто.</p>",
+                    reply_markup=[],
+                )
+                deleted = True
         try:
             await call.answer(
                 "", show_alert=False
