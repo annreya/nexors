@@ -501,6 +501,7 @@ class TestMod(loader.Module):
             await utils.answer_with_media_fallback(
                 message,
                 rich_message=self._ping_html(ping_ms),
+                send_rich_new=True,
             )
             return
 
@@ -545,6 +546,7 @@ class TestMod(loader.Module):
                 "<blockquote><b>𝚄𝚙𝚝𝚒𝚖𝚎:</b> "
                 f"<code>{utils.escape_html(utils.formatted_uptime())}</code></blockquote>"
             ),
+            send_rich_new=True,
         )
 
     async def client_ready(self):
