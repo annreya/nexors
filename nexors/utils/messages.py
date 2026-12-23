@@ -480,7 +480,9 @@ async def answer(
             }
             result = await inline.form(
                 text=response or "Rich message",
-                message=message if message.out else get_chat_id(message),
+                message=message
+                if message.out and not getattr(message, "_bot_command_message", False)
+                else get_chat_id(message),
                 rich_message=rich_message,
                 reply_markup=inline._normalize_markup(reply_markup)
                 if reply_markup else [],
@@ -558,7 +560,9 @@ async def answer(
                 }
                 result = await inline.form(
                     text=response or "Rich message",
-                    message=message if message.out else get_chat_id(message),
+                    message=message
+                if message.out and not getattr(message, "_bot_command_message", False)
+                else get_chat_id(message),
                     rich_message=rich_message,
                     reply_markup=[],
                     reply_to=_reply_target(message, kwargs.get("reply_to")),
@@ -609,7 +613,9 @@ async def answer(
             reply_markup = message.client.loader.inline._normalize_markup(reply_markup)
             result = await message.client.loader.inline.form(
                 response,
-                message=message if message.out else get_chat_id(message),
+                message=message
+                if message.out and not getattr(message, "_bot_command_message", False)
+                else get_chat_id(message),
                 reply_markup=reply_markup,
                 **kwargs,
             )

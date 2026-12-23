@@ -138,19 +138,18 @@ def rich_button_row(
     buttons: list[tuple[str, str]], align: str | None = None
 ) -> str:
     align_attr = f' align="{align}"' if align else ""
-    return "<tg-button-row{}>{}</tg-button-row>".format(
+    inner = "<tg-button-row{}>{}</tg-button-row>".format(
         align_attr,
         "".join(rich_button(label, data) for label, data in buttons),
     )
+    return f"<blockquote>{inner}</blockquote>"
 
 
 def rich_button_box(
     buttons: list[tuple[str, str]], align: str | None = None
 ) -> str:
     """Rich button row wrapped in a blockquote so buttons look tidy."""
-    return "<blockquote>{}</blockquote>".format(
-        rich_button_row(buttons, align=align)
-    )
+    return rich_button_row(buttons, align=align)
 
 
 def rich_switch_button(label: str, query: str) -> str:

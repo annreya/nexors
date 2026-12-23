@@ -1531,13 +1531,28 @@ class _BotCaptureClient:
         return True
 
 
+class _BotPeer:
+    def __init__(self, peer_id):
+        self.id = peer_id
+        self.peer_id = peer_id
+        self.chat_id = peer_id
+        self.title = ""
+        self.username = None
+        self.first_name = ""
+        self.is_private = not str(peer_id).startswith("-")
+        self.is_group = str(peer_id).startswith("-")
+        self.is_channel = False
+
+
 class _BotCommandMessage:
     def __init__(self, capture, *, text, chat_id, sender_id, topic_id=None):
         self.client = capture
         self._capture = capture
+        self._bot_command_message = True
         self.peer_id = chat_id
         self.chat_id = chat_id
         self.sender_id = sender_id
+        self.from_id = sender_id
         self.topic_id = topic_id
         self.id = 0
         self.message = text
@@ -1549,7 +1564,11 @@ class _BotCommandMessage:
         self.media = None
         self.reply_to = None
         self.reply_to_msg_id = topic_id
+        self.is_reply = False
         self.entities = []
+        self.chat = _BotPeer(chat_id)
+        self.input_chat = self.chat
+        self.sender = _BotPeer(sender_id)
         self.is_private = not str(chat_id).startswith("-")
         self.is_group = str(chat_id).startswith("-")
         self.is_channel = False
@@ -1583,4 +1602,10 @@ class _BotCommandMessage:
         return True
 
     async def get_chat(self):
+        return self.chat
+
+    async def get_sender(self):
+        return self.sender
+
+    async def get_reply_message(self):
         return None
