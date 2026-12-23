@@ -452,18 +452,22 @@ class TestMod(loader.Module):
             await utils.answer(message, invalid_time)
 
     PING_ALERT_TEXT = "нехуй сука трогать"
+    PING_PAD = "\u00a0\u00a0\u00a0"
 
     def _ping_html(self, ping_ms: float) -> str:
         return "\n".join(
-            rich_button_box([button])
+            rich_button_box([button], align="center")
             for button in (
-                (f"Пинг: {ping_ms:g} мс", "pg:ping"),
-                (f"Аптайм: {utils.formatted_uptime()}", "pg:uptime"),
-                ("Не нажимать", "pg:no"),
+                (f"{self.PING_PAD}Пинг: {ping_ms:g} мс{self.PING_PAD}", "pg:ping"),
+                (
+                    f"{self.PING_PAD}Аптайм: {utils.formatted_uptime()}{self.PING_PAD}",
+                    "pg:uptime",
+                ),
+                (f"{self.PING_PAD}Не нажимать{self.PING_PAD}", "pg:no"),
             )
         )
 
-    def _ping_is_owner(self, uid) -> bool:
+    def _ping_has_access(self, uid) -> bool:
         if not uid:
             return False
         if uid == getattr(self._client, "tg_id", None):
@@ -483,15 +487,20 @@ class TestMod(loader.Module):
         if not data.startswith("pg:"):
             return
 
-        if data == "pg:no":
-            with contextlib.suppress(Exception):
-                await call.answer(self.PING_ALERT_TEXT, show_alert=True)
-            return
-
         uid = getattr(call, "sender_id", None) or getattr(
             getattr(call, "from_user", None), "id", None
         )
-        if not self._ping_is_owner(uid):
+        has_access = self._ping_has_access(uid)
+
+        if data == "pg:no":
+            with contextlib.suppress(Exception):
+                if has_access:
+                    await call.answer()
+                else:
+                    await call.answer(self.PING_ALERT_TEXT, show_alert=True)
+            return
+
+        if not has_access:
             with contextlib.suppress(Exception):
                 await call.answer(self.PING_ALERT_TEXT, show_alert=True)
             return
