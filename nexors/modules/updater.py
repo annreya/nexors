@@ -533,13 +533,18 @@ class UpdaterMod(loader.Module):
         handler = logging.getLogger().handlers[0]
         handler.setLevel(logging.CRITICAL)
 
+        source_client = (
+            getattr(message, "client", None)
+            or getattr(msg_obj, "client", None)
+            or self._client
+        )
         for client in self.allclients:
             # Terminate main loop of all running clients
             # Won't work if not all clients are ready
-            if client is not message.client:
+            if client is not source_client:
                 await client.disconnect()
 
-        await message.client.disconnect()
+        await source_client.disconnect()
         restart()
 
     async def download_common(self):

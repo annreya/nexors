@@ -1076,6 +1076,11 @@ class CommandDispatcher:
         exception_handler: Callable,
         *args,
     ):
+        if getattr(exception_handler, "__name__", "") == "command_exc":
+            try:
+                setattr(message, "_nexors_command", True)
+            except Exception:
+                pass
         module = getattr(func, "__self__", None)
         if module is not None:
             if getattr(module, "_unloading", False):

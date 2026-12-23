@@ -494,11 +494,13 @@ async def answer(
                     await message.delete()
             return result
 
+        force_new = bool(getattr(message, "_nexors_command", False))
         edit = (
             message.out
             and not message.via_bot_id
             and not message.fwd_from
             and not send_rich_new
+            and not force_new
         )
         try:
             if edit:
@@ -622,7 +624,12 @@ async def answer(
 
     kwargs.setdefault("link_preview", False)
 
-    edit = message.out and not message.via_bot_id and not message.fwd_from
+    edit = (
+        message.out
+        and not message.via_bot_id
+        and not message.fwd_from
+        and not bool(getattr(message, "_nexors_command", False))
+    )
     match True:
         case _ if not edit:
             kwargs.setdefault(
