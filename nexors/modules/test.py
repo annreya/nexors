@@ -451,21 +451,49 @@ class TestMod(loader.Module):
         except ValueError:
             await utils.answer(message, invalid_time)
 
+    PING_ALERT_TEXT = "нехуй сука трогать"
+
     def _ping_html(self, ping_ms: float) -> str:
-        return rich_button_box(
-            [
+        return "\n".join(
+            rich_button_box([button])
+            for button in (
                 (f"Пинг: {ping_ms:g} мс", "pg:ping"),
                 (f"Аптайм: {utils.formatted_uptime()}", "pg:uptime"),
-            ]
+                ("Не нажимать", "pg:no"),
+            )
         )
 
-    @loader.callback_handler()
+    def _ping_is_owner(self, uid) -> bool:
+        if not uid:
+            return False
+        if uid == getattr(self._client, "tg_id", None):
+            return True
+        security = getattr(
+            getattr(self._client, "dispatcher", None), "security", None
+        )
+        owners = getattr(security, "_owner", None) or []
+        return uid in owners
+
+    @loader.callback_handler(ignore_security=True)
     async def ping_callback(self, call: InlineCall | BotInlineCall):
         raw = call.data
         if isinstance(raw, (bytes, bytearray)):
             raw = raw.decode("utf-8", errors="ignore")
         data = decode_button_data(raw)
         if not data.startswith("pg:"):
+            return
+
+        if data == "pg:no":
+            with contextlib.suppress(Exception):
+                await call.answer(self.PING_ALERT_TEXT, show_alert=True)
+            return
+
+        uid = getattr(call, "sender_id", None) or getattr(
+            getattr(call, "from_user", None), "id", None
+        )
+        if not self._ping_is_owner(uid):
+            with contextlib.suppress(Exception):
+                await call.answer(self.PING_ALERT_TEXT, show_alert=True)
             return
 
         start = time.perf_counter_ns()

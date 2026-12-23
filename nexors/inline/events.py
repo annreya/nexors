@@ -230,7 +230,9 @@ class Events(InlineUnit):
         user_id = call.sender_id
 
         for func in self._allmodules.callback_handlers.values():
-            if await self.check_inline_security(func=func, user=user_id):
+            if getattr(
+                func, "ignore_security", False
+            ) or await self.check_inline_security(func=func, user=user_id):
                 try:
                     await func(
                         (InlineCall if call.via_inline else BotInlineCall)(
