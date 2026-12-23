@@ -8,6 +8,7 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
+import contextlib
 import getpass
 import html
 import logging
@@ -22,8 +23,12 @@ from herokutl.types import InputMediaWebPage
 
 from .. import loader, main, utils
 from .. import log as log_mod
-from ..inline.types import InlineCall
-from ..utils.design import prepare_html_for_client
+from ..inline.types import BotInlineCall, InlineCall
+from ..utils.design import (
+    decode_button_data,
+    prepare_html_for_client,
+    rich_button_box,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -446,11 +451,38 @@ class TestMod(loader.Module):
         except ValueError:
             await utils.answer(message, invalid_time)
 
+    def _ping_html(self, ping_ms: float) -> str:
+        return rich_button_box(
+            [
+                (f"Пинг: {ping_ms:g} мс", "pg:ping"),
+                (f"Аптайм: {utils.formatted_uptime()}", "pg:uptime"),
+            ]
+        )
+
+    @loader.callback_handler()
+    async def ping_callback(self, call: InlineCall | BotInlineCall):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if not data.startswith("pg:"):
+            return
+
+        start = time.perf_counter_ns()
+        with contextlib.suppress(Exception):
+            await call.answer()
+        ping_ms = round((time.perf_counter_ns() - start) / 10**6, 3)
+
+        html = self._ping_html(ping_ms)
+        with contextlib.suppress(Exception):
+            await call.edit(rich_message=html, reply_markup=[])
+
     @loader.command()
     async def ping(self, message: Message):
         """- Find out your userbot ping"""
         start = time.perf_counter_ns()
         message = await utils.answer(message, self.config["ping_emoji"])
+        ping_ms = round((time.perf_counter_ns() - start) / 10**6, 3)
         banner = str(self.config["banner_url"])
 
         if self.config["banner_url"] and self.config["quote_media"] is True:
@@ -459,8 +491,16 @@ class TestMod(loader.Module):
         elif not self.config["banner_url"]:
             banner = None
 
+        if self.config["rich_mode"]:
+            await utils.answer_with_media_fallback(
+                message,
+                rich_message=self._ping_html(ping_ms),
+                no_inline_fallback=True,
+            )
+            return
+
         data = {
-            "ping": round((time.perf_counter_ns() - start) / 10**6, 3),
+            "ping": ping_ms,
             "uptime": utils.formatted_uptime(),
             "ping_hint": (
                 (self.config["hint"] or "") if random.choice([0, 0, 1]) == 1 else ""
@@ -468,11 +508,7 @@ class TestMod(loader.Module):
             "hostname": lib_platform.node(),
             "user": getpass.getuser(),
             "platform": utils.get_platform_name(),
-            "img": (
-                f'<img src="{utils.escape_html(str(self.config["banner_url"]))}"/>'
-                if self.config["rich_mode"] and self.config["banner_url"]
-                else ""
-            ),
+            "img": "",
         }
         data = await utils.get_placeholders(data, self.config["custom_message"])
         try:
@@ -482,18 +518,6 @@ class TestMod(loader.Module):
             placeholders_msg = self.strings["custom_message_error"].format(
                 utils.escape_html(str(e))
             )
-        if self.config["rich_mode"]:
-            rich_message = re.sub(
-                r"</blockquote>\s*<blockquote",
-                "</blockquote><p>\u00a0</p><blockquote",
-                placeholders_msg,
-            )
-            rich_message = rich_message.replace("\r\n", "<br>").replace("\n", "<br>")
-            await utils.answer_with_media_fallback(
-                message,
-                rich_message=rich_message,
-            )
-            return
 
         await utils.answer_with_media_fallback(
             message,

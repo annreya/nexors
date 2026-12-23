@@ -419,6 +419,8 @@ async def answer(
     if isinstance(message, list) and message:
         message = message[0]
 
+    no_inline_fallback = kwargs.pop("no_inline_fallback", False)
+
     if rich and rich_message is None:
         if not isinstance(response, str):
             raise TypeError("response must be a string when rich=True")
@@ -467,7 +469,7 @@ async def answer(
                 )
                 if key in kwargs
             }
-            return await inline.form(
+            result = await inline.form(
                 text=response or "Rich message",
                 message=message if message.out else get_chat_id(message),
                 rich_message=rich_message,
@@ -480,6 +482,10 @@ async def answer(
                 ttl=kwargs.get("ttl", 600),
                 **form_kwargs,
             )
+            if isinstance(message, Message):
+                with contextlib.suppress(Exception):
+                    await message.delete()
+            return result
 
         edit = message.out and not message.via_bot_id and not message.fwd_from
         try:
@@ -490,7 +496,7 @@ async def answer(
                     reply_markup=reply_markup,
                 )
 
-            return await _send_rich_message(
+            result = await _send_rich_message(
                 message,
                 rich_message,
                 reply_to=kwargs.pop("reply_to", None)
@@ -499,6 +505,10 @@ async def answer(
                 reply_markup=reply_markup,
                 silent=kwargs.pop("silent", None),
             )
+            if isinstance(message, Message):
+                with contextlib.suppress(Exception):
+                    await message.delete()
+            return result
         except RPCError as error:
             if "RICH_MESSAGE" not in str(error).upper():
                 raise
@@ -521,7 +531,11 @@ async def answer(
                     "<aside",
                 )
             )
-            if rich_only and getattr(inline, "init_complete", False):
+            if (
+                rich_only
+                and not no_inline_fallback
+                and getattr(inline, "init_complete", False)
+            ):
                 form_kwargs = {
                     key: kwargs[key]
                     for key in (
@@ -530,7 +544,7 @@ async def answer(
                     )
                     if key in kwargs
                 }
-                return await inline.form(
+                result = await inline.form(
                     text=response or "Rich message",
                     message=message if message.out else get_chat_id(message),
                     rich_message=rich_message,
@@ -542,6 +556,10 @@ async def answer(
                     ttl=kwargs.get("ttl", 600),
                     **form_kwargs,
                 )
+                if isinstance(message, Message):
+                    with contextlib.suppress(Exception):
+                        await message.delete()
+                return result
             text, entities = herokutl.extensions.html.parse(rich_message)
             if edit:
                 try:
@@ -559,13 +577,17 @@ async def answer(
                         or getattr(message, "reply_to_msg_id", None)
                         or get_topic(message),
                     )
-            return await message.respond(
+            result = await message.respond(
                 text,
                 parse_mode=lambda t: (t, entities),
                 reply_to=kwargs.get("reply_to", None)
                 or getattr(message, "reply_to_msg_id", None)
                 or get_topic(message),
             )
+            if isinstance(message, Message):
+                with contextlib.suppress(Exception):
+                    await message.delete()
+            return result
 
     if reply_markup is not None:
         if not isinstance(reply_markup, (list, dict)):
@@ -585,6 +607,9 @@ async def answer(
                 reply_markup=reply_markup,
                 **kwargs,
             )
+            if isinstance(message, Message):
+                with contextlib.suppress(Exception):
+                    await message.delete()
             return result
 
     if isinstance(message, (InlineMessage, InlineCall, BotInlineCall)):
@@ -707,6 +732,9 @@ async def answer(
                     parse_mode=lambda t: (t, entities),
                     **kwargs,
                 )
+        if not edit and isinstance(message, Message):
+            with contextlib.suppress(Exception):
+                await message.delete()
     elif isinstance(response, Message):
         if message.media is None and (
             response.media is None

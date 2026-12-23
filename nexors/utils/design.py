@@ -136,6 +136,11 @@ def rich_button_row(buttons: list[tuple[str, str]]) -> str:
     )
 
 
+def rich_button_box(buttons: list[tuple[str, str]]) -> str:
+    """Rich button row wrapped in a blockquote so buttons look tidy."""
+    return "<blockquote>{}</blockquote>".format(rich_button_row(buttons))
+
+
 def rich_switch_button(label: str, query: str) -> str:
     return (
         '<tg-button type="switch_inline_query_current_chat" query="{}">{}</tg-button>'.format(

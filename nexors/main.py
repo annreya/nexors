@@ -78,6 +78,9 @@ from .translations import Translator
 from .version import __version__
 
 
+APP_CONFIG_API_ID = 17349
+APP_CONFIG_API_HASH = "344583e45741c457fe1862106095a5eb"
+
 BASE_DIR = (
     "/data"
     if "DOCKER" in os.environ
@@ -656,6 +659,9 @@ class Nexors:
                 except KeyError:
                     api_token = None
 
+        if not api_token or not api_token.ID or not api_token.HASH:
+            api_token = api_token_type(APP_CONFIG_API_ID, APP_CONFIG_API_HASH)
+
         self.api_token = api_token
 
     async def _get_token(self):
@@ -848,18 +854,21 @@ class Nexors:
         )
         await client.connect()
 
-        print(
-            ("\033[0;96m{}\033[0m" if self.arguments.tty else "{}").format(
-                "You can use QR-code to login from another device (your friend's"
-                " phone, for example)."
+        if self.arguments.qr_login:
+            user_choice = "y"
+        else:
+            print(
+                ("\033[0;96m{}\033[0m" if self.arguments.tty else "{}").format(
+                    "You can use QR-code to login from another device (your friend's"
+                    " phone, for example)."
+                )
             )
-        )
 
-        user_choice = input(
-            "\033[0;96mUse QR code? [y/N]: \033[0m"
-            if self.arguments.tty
-            else "Use QR code? [y/N]: "
-        ).lower()
+            user_choice = input(
+                "\033[0;96mUse QR code? [y/N]: \033[0m"
+                if self.arguments.tty
+                else "Use QR code? [y/N]: "
+            ).lower()
 
         match user_choice:
             case "y":
