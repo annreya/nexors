@@ -245,9 +245,7 @@ class NexorsBackupMod(loader.Module):
                 return
 
             db = io.BytesIO(
-                orjson.dumps(
-                    self._db, option=orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS
-                )
+                orjson.dumps(self._db, option=orjson.OPT_NON_STR_KEYS)
             )
             db.name = "db.json"
 
@@ -262,7 +260,7 @@ class NexorsBackupMod(loader.Module):
                     "db_mods.json",
                     orjson.dumps(
                         self.lookup("LoaderMod").get("loaded_modules", {}),
-                        option=orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS,
+                        option=orjson.OPT_NON_STR_KEYS,
                     ),
                 )
 
@@ -270,7 +268,7 @@ class NexorsBackupMod(loader.Module):
             mods.name = "mods.zip"
 
             archive = io.BytesIO()
-            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as z:
                 z.writestr("db.json", db.getvalue())
                 z.writestr("mods.zip", mods.getvalue())
 
@@ -705,7 +703,7 @@ class NexorsBackupMod(loader.Module):
     @loader.command()
     async def backupall(self, message: Message):
         db = io.BytesIO(
-            orjson.dumps(self._db, option=orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS)
+            orjson.dumps(self._db, option=orjson.OPT_NON_STR_KEYS)
         )
         db.name = "db.json"
 
@@ -720,7 +718,7 @@ class NexorsBackupMod(loader.Module):
                 "db_mods.json",
                 orjson.dumps(
                     self.lookup("LoaderMod").get("loaded_modules", {}),
-                    option=orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS,
+                    option=orjson.OPT_NON_STR_KEYS,
                 ),
             )
 
@@ -728,7 +726,7 @@ class NexorsBackupMod(loader.Module):
         mods.name = "mods.zip"
 
         archive = io.BytesIO()
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as z:
             z.writestr("db.json", db.getvalue())
             z.writestr("mods.zip", mods.getvalue())
 

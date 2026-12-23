@@ -2838,8 +2838,22 @@ class LoaderMod(loader.Module):
                 raise ModuleInstallError(f"Cached module {url} was not installed")
             if not cached:
                 self._write_module_cache(url, doc)
-        except Exception:
-            logger.exception("Failed to load cached module %s", url)
+        except Exception as error:
+            import requests as _requests
+
+            if isinstance(error, (_requests.RequestException, TimeoutError, OSError)):
+                logger.warning(
+                    "Skipping cached module %s: network timeout (%s)",
+                    url,
+                    type(error).__name__,
+                )
+            else:
+                logger.warning(
+                    "Failed to load cached module %s: %s",
+                    url,
+                    error,
+                )
+                logger.debug("Cached module failure details", exc_info=True)
             return False
 
         return cached
