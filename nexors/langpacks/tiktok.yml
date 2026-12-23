@@ -794,7 +794,7 @@ translate:
   no_args: "<b>Аргументы где?</b>"
   error: "<b>Не перевелось (скилл ишью)</b>"
   language: "ru"
-  translated_text: "Перевод:\n<blockquote>{tr_text} </blockquote>"
+  translated_text: "Перевод:\n<blockquote>{tr_text}</blockquote>"
   _cls_doc: "Переводчик"
   _cmd_doc_tr: "[язык] [текст] - Перевести"
 

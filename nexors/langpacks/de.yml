@@ -796,7 +796,7 @@ translate:
   no_args: "<b>Geben Sie einen Text an oder antworten Sie auf die Nachricht, die übersetzt werden soll</b>"
   error: "<b>Der Text konnte nicht übersetzt werden.</b> Prüfen Sie den Sprachcode (z. B. en, ru, de) und ob die Nachricht Text enthält"
   language: "de"
-  translated_text: "Übersetzter Text:\n<blockquote>{tr_text} </blockquote>"
+  translated_text: "Übersetzter Text:\n<blockquote>{tr_text}</blockquote>"
   _cls_doc: "Übersetzt Text"
   _cmd_doc_tr: "[Sprachcode] [Text] - Text oder die Nachricht, auf die Sie antworten, übersetzen (Sprachcode: en, ru, de...). Ohne Code wird in die Sprache des Userbots übersetzt"
 

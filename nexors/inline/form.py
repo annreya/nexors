@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 import grapheme
 from herokutl.errors.rpcerrorlist import ChatSendInlineForbiddenError
 from herokutl.tl.custom import Message
-from herokutl.tl.types import InputGeoPoint
+from herokutl.tl.types import InputGeoPoint, Message as TLMessage
 
 from .. import main, utils
 from .._internal import tag_client_id
@@ -158,7 +158,9 @@ class Form(InlineUnit):
         if message is None:
             message = self._client.tg_id
 
-        if not isinstance(message, (Message, int)):
+        original_message = message if isinstance(message, TLMessage) else None
+
+        if not isinstance(message, (Message, TLMessage, int)):
             if getattr(message, "chat_id", None) is not None:
                 message = utils.get_chat_id(message)
             else:
@@ -167,6 +169,9 @@ class Form(InlineUnit):
                     type(message),
                 )
                 return False
+
+        if isinstance(message, TLMessage):
+            message = utils.get_chat_id(message)
 
         if reply_to is not None and not isinstance(reply_to, (Message, int)):
             logger.error(
@@ -406,7 +411,11 @@ class Form(InlineUnit):
             with contextlib.suppress(Exception):
                 await message.delete()
 
-        if status_message and not message.out:
+        if original_message is not None and getattr(original_message, "out", False):
+            with contextlib.suppress(Exception):
+                await original_message.delete()
+
+        if status_message and not getattr(message, "out", False):
             with contextlib.suppress(Exception):
                 await status_message.delete()
 

@@ -129,10 +129,27 @@ class NexorsConfigMod(loader.Module):
         self._bot_pending: dict[int, dict[str, typing.Any]] = {}
         self._bot_tokens: dict[str, tuple[str, str, typing.Any]] = {}
 
+    @staticmethod
+    def _clone_markup_structure(value):
+        if isinstance(value, list):
+            return [NexorsConfigMod._clone_markup_structure(item) for item in value]
+        if isinstance(value, dict):
+            return {
+                key: NexorsConfigMod._clone_markup_structure(item)
+                for key, item in value.items()
+            }
+        if isinstance(value, tuple):
+            return tuple(
+                NexorsConfigMod._clone_markup_structure(item) for item in value
+            )
+        return value
+
     def _rich_markup_html(self, markup) -> str:
         if not markup:
             return ""
-        rows = copy.deepcopy(self.inline._normalize_markup(markup))
+        rows = self._clone_markup_structure(
+            self.inline._normalize_markup(markup)
+        )
         for row in rows:
             for button in row:
                 if not isinstance(button, dict):

@@ -11,6 +11,7 @@
 import asyncio
 import contextlib
 import logging
+import re
 
 from deep_translator import GoogleTranslator
 from deep_translator.constants import GOOGLE_LANGUAGES_TO_CODES
@@ -23,6 +24,21 @@ logger = logging.getLogger(__name__)
 LANG_CODES = {
     code.lower() for code in GOOGLE_LANGUAGES_TO_CODES.values() if len(code) == 2
 } | {"he", "jv", "zh"}
+
+_DUPLICATE_HEADER_RE = re.compile(
+    r"^\s*(?:<(?:b|strong|i|em|u|s|code|blockquote)[^>]*>\s*)*"
+    r"(?:перевед[её]нный\s+текст|translated\s+text|перекладений\s+текст|"
+    r"übersetzter\s+text|перевод)"
+    r"\s*:?\s*(?:</(?:b|strong|i|em|u|s|code|blockquote)>\s*)*"
+    r"(?:\n|<br\s*/?>)*",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _strip_duplicate_header(text: str) -> str:
+    if not isinstance(text, str):
+        return text
+    return _DUPLICATE_HEADER_RE.sub("", text.strip(), count=1).strip()
 
 
 @loader.tds
@@ -142,6 +158,10 @@ class Translator(loader.Module):
                 tr_text = utils.escape_html(
                     await self._translate_external(text, lang)
                 )
+
+            tr_text = _strip_duplicate_header(tr_text)
+            if not tr_text:
+                raise ValueError("Translation is empty")
 
             if self.config["only_text"]:
                 await utils.answer(message, tr_text)
