@@ -79,13 +79,13 @@ class NexorsBackupMod(loader.Module):
     def _backup_message_html(self, kind: str) -> str:
         prefix = utils.escape_html(self.get_prefix())
         if kind == "db":
-            intro = "Это ваша резервная копия базы."
+            intro = "Это ваш бэкап базы."
             command = f"{prefix}restoredb"
         elif kind == "mods":
-            intro = "Это ваша резервная копия модулей."
+            intro = "Это ваш бэкап модулей."
             command = f"{prefix}restoremods"
         else:
-            intro = "Это ваша резервная копия базы и модулей."
+            intro = "Это ваш бэкап базы и модулей."
             command = f"{prefix}restoreall"
         buttons = rich_button_row([("Восстановить", f"bkr:{kind}")])
         return (

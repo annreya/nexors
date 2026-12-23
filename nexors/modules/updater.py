@@ -340,6 +340,22 @@ class UpdaterMod(loader.Module):
             raw = raw.decode("utf-8", errors="ignore")
         decoded = decode_button_data(raw)
         action = raw if raw in {"nexors/update", "nexors/ignore_upd"} else decoded
+        if action.startswith("upd:restart:"):
+            secure_boot = action.rsplit(":", 1)[-1] == "1"
+            with contextlib.suppress(Exception):
+                await call.answer("Перезапуск...")
+            await self.restart_common(call, secure_boot=secure_boot)
+            return
+        if action == "upd:restart_cancel":
+            with contextlib.suppress(Exception):
+                await call.answer(self.strings["action_cancelled"])
+            with contextlib.suppress(Exception):
+                await call.edit(
+                    rich_message="<p>"
+                    + utils.escape_html(self.strings["action_cancelled"])
+                    + "</p>"
+                )
+            return
         if action in {"upd:cancel", "upd:update"}:
             if action == "upd:cancel":
                 with contextlib.suppress(Exception):
@@ -385,33 +401,29 @@ class UpdaterMod(loader.Module):
     async def restart(self, message: Message):
         args = utils.get_args_raw(message)
         secure_boot = any(trigger in args for trigger in {"--secure-boot", "-sb"})
-        try:
-            if (
-                "-f" in args
-                or not self.inline.init_complete
-                or not await self.inline.form(
-                    message=message,
-                    text=self.strings[
-                        "secure_boot_confirm" if secure_boot else "restart_confirm"
-                    ],
-                    reply_markup=[
-                        {
-                            "text": self.strings["btn_restart"],
-                            "callback": self.inline_restart,
-                            "args": (secure_boot,),
-                            "style": "primary",
-                        },
-                        {
-                            "text": self.strings["cancel"],
-                            "action": "close",
-                            "style": "danger",
-                        },
-                    ],
-                )
-            ):
-                raise
-        except Exception:
+        if "-f" in args or not self.inline.init_complete:
             await self.restart_common(message, secure_boot)
+            return
+        text = self.strings[
+            "secure_boot_confirm" if secure_boot else "restart_confirm"
+        ]
+        html = (
+            f"{text}\n"
+            + rich_button_row(
+                [
+                    (
+                        self.strings["btn_restart"],
+                        f"upd:restart:{int(secure_boot)}",
+                    ),
+                    (self.strings["cancel"], "upd:restart_cancel"),
+                ]
+            )
+        )
+        await utils.answer_with_media_fallback(
+            message,
+            rich_message=html,
+            send_rich_new=True,
+        )
 
     async def inline_restart(self, call: InlineCall, secure_boot: bool = False):
         await self.restart_common(call, secure_boot=secure_boot)
