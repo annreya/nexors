@@ -429,6 +429,7 @@ async def answer(
         message = message[0]
 
     no_inline_fallback = kwargs.pop("no_inline_fallback", False)
+    send_rich_new = kwargs.pop("send_rich_new", False)
 
     if rich and rich_message is None:
         if not isinstance(response, str):
@@ -493,7 +494,12 @@ async def answer(
                     await message.delete()
             return result
 
-        edit = message.out and not message.via_bot_id and not message.fwd_from
+        edit = (
+            message.out
+            and not message.via_bot_id
+            and not message.fwd_from
+            and not send_rich_new
+        )
         try:
             if edit:
                 return await _edit_rich_message(

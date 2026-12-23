@@ -154,6 +154,9 @@ class Form(InlineUnit):
             )
             return False
 
+        if message is None:
+            message = self._client.tg_id
+
         if not isinstance(message, (Message, int)):
             if getattr(message, "chat_id", None) is not None:
                 message = utils.get_chat_id(message)

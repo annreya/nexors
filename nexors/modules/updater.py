@@ -39,6 +39,7 @@ from herokutl.tl.types import (
 from .. import loader, utils, version
 from .._internal import restart
 from ..inline.types import BotInlineCall, InlineCall
+from ..utils.design import decode_button_data, rich_button_row
 
 logger = logging.getLogger(__name__)
 NO_GIT = os.environ.get("NEXORS_NO_GIT") == "1"
@@ -337,13 +338,25 @@ class UpdaterMod(loader.Module):
         raw = call.data
         if isinstance(raw, (bytes, bytearray)):
             raw = raw.decode("utf-8", errors="ignore")
-        if raw not in {"nexors/update", "nexors/ignore_upd"}:
+        decoded = decode_button_data(raw)
+        action = raw if raw in {"nexors/update", "nexors/ignore_upd"} else decoded
+        if action in {"upd:cancel", "upd:update"}:
+            if action == "upd:cancel":
+                with contextlib.suppress(Exception):
+                    await call.answer(self.strings["action_cancelled"])
+                with contextlib.suppress(Exception):
+                    await call.edit(
+                        rich_message="<p>" + utils.escape_html(self.strings["action_cancelled"]) + "</p>"
+                    )
+                return
+            action = "nexors/update"
+        if action not in {"nexors/update", "nexors/ignore_upd"}:
             return
         if NO_GIT:
             await call.answer(utils.remove_html(self.strings["no_git"]), show_alert=True)
             return
 
-        if call.data == "nexors/ignore_upd":
+        if action == "nexors/ignore_upd":
             self.set("ignore_permanent", self.get_latest())
             await self.inline.bot(call.answer(self.strings["latest_disabled"]))
             return
@@ -587,28 +600,28 @@ class UpdaterMod(loader.Module):
                     upcoming = next(
                         repo.iter_commits(f"origin/{version.branch}", max_count=1)
                     ).hexsha
-                if self.inline.init_complete and await self.inline.form(
-                    message=message,
-                    text=(
+                if self.inline.init_complete:
+                    text = (
                         self.strings["update_confirm"].format(
                             current, current[:8], upcoming, upcoming[:8]
                         )
                         if upcoming != current
                         else self.strings["no_update"]
-                    ),
-                    reply_markup=[
-                        {
-                            "text": self.strings["btn_update"],
-                            "callback": self.inline_update,
-                            "style": "primary",
-                        },
-                        {
-                            "text": self.strings["cancel"],
-                            "action": "close",
-                            "style": "danger",
-                        },
-                    ],
-                ):
+                    )
+                    html = (
+                        f"{text}\n"
+                        + rich_button_row(
+                            [
+                                (self.strings["btn_update"], "upd:update"),
+                                (self.strings["cancel"], "upd:cancel"),
+                            ]
+                        )
+                    )
+                    await utils.answer_with_media_fallback(
+                        message,
+                        rich_message=html,
+                        send_rich_new=True,
+                    )
                     return
             except Exception:
                 logger.debug("Update confirmation unavailable", exc_info=True)

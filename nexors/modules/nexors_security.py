@@ -21,7 +21,8 @@ from herokutl.tl.types import PeerUser, User
 from herokutl.utils import get_display_name
 
 from .. import loader, main, security, utils
-from ..inline.types import InlineCall, InlineMessage
+from ..inline.types import BotInlineCall, InlineCall, InlineMessage
+from ..utils.design import decode_button_data, rich_button_row
 from ..security import (
     DEFAULT_PERMISSIONS,
     EVERYONE,
@@ -625,29 +626,36 @@ class NexorsSecurityMod(loader.Module):
             )
 
         if not confirmed and not force:
-            await self.inline.form(
+            token = utils.rand(24)
+            self.__dict__.setdefault("_pending_owner_confirms", {})[token] = (
+                group,
+                user.id,
+                enable_nonick,
+                force,
+                prefix,
+            )
+            html = (
                 self.strings["warning"].format(
                     user.id,
                     utils.escape_html(get_display_name(user)),
                     group,
-                ) + (
-                    "\n\n" + self.strings["owner_prefix"].format(utils.escape_html(utils.format_prefixes(prefix)))
-                    if prefix is not None else ""
-                ),
-                message=message,
-                ttl=10 * 60,
-                reply_markup=[
-                    {
-                        "text": self.strings["cancel"],
-                        "action": "close",
-                    },
-                    {
-                        "text": self.strings["confirm"],
-                        "callback": self._add_to_group,
-                        "args": (group, True, user.id, enable_nonick, False, prefix),
-                    },
-                ],
+                )
+                + (
+                    "\n\n" + self.strings["owner_prefix"].format(
+                        utils.escape_html(utils.format_prefixes(prefix))
+                    )
+                    if prefix is not None
+                    else ""
+                )
+                + "\n"
+                + rich_button_row(
+                    [
+                        (self.strings["confirm"], f"sec:ownok:{token}"),
+                        (self.strings["cancel"], f"sec:ownno:{token}"),
+                    ]
+                )
             )
+            await utils.answer(message, rich_message=html, send_rich_new=True)
             return
 
         if user.id not in getattr(self._client.dispatcher.security, group):
@@ -685,45 +693,119 @@ class NexorsSecurityMod(loader.Module):
             )
             return
 
-        await utils.answer(
-            message,
-            (
-                self.strings[f"{group}_added"].format(
-                    user.id,
-                    utils.escape_html(get_display_name(user)),
-                )
-                + prefix_text
-                + "\n\n"
-                + self.strings["suggest_nonick"]
-            ),
-            reply_markup=[
-                {
-                    "text": self.strings["nonick_skip_btn"],
-                    "action": "close",
-                },
-                {
-                    "text": self.strings["enable_nonick_btn"],
-                    "callback": self._enable_nonick,
-                    "args": (user,),
-                },
-            ],
-        )
-
-    async def _enable_nonick(self, call: InlineCall, user: User):
-        self._db.set(
-            main.__name__,
-            "nonickusers",
-            list(set(self._db.get(main.__name__, "nonickusers", []) + [user.id])),
-        )
-
-        await call.edit(
-            self.strings["user_nn"].format(
+        html = (
+            self.strings[f"{group}_added"].format(
                 user.id,
                 utils.escape_html(get_display_name(user)),
             )
+            + prefix_text
+            + "\n\n"
+            + self.strings["suggest_nonick"]
+            + "\n"
+            + rich_button_row(
+                [
+                    (self.strings["nonick_skip_btn"], "sec:nn:skip"),
+                    (
+                        self.strings["enable_nonick_btn"],
+                        f"sec:nn:on:{user.id}",
+                    ),
+                ]
+            )
         )
+        await utils.answer(message, rich_message=html, send_rich_new=True)
 
-        await call.unload()
+    @loader.callback_handler()
+    async def _security_rich_callback(
+        self,
+        call: InlineCall | BotInlineCall,
+    ):
+        raw = call.data
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8", errors="ignore")
+        data = decode_button_data(raw)
+        if not data.startswith("sec:"):
+            return
+
+        pending = self.__dict__.get("_pending_owner_confirms", {})
+        if data.startswith("sec:ownok:") or data.startswith("sec:ownno:"):
+            _, action, token = data.split(":", 2)
+            item = pending.pop(token, None)
+            if item is None:
+                with contextlib.suppress(Exception):
+                    await call.answer("Кнопка устарела", alert=True)
+                return
+            with contextlib.suppress(Exception):
+                await call.answer()
+            if action == "ownno":
+                with contextlib.suppress(Exception):
+                    await call.edit(
+                        rich_message="<p>"
+                        + utils.escape_html(self.strings["action_cancelled"])
+                        + "</p>"
+                    )
+                return
+            group, user_id, enable_nonick, force, prefix = item
+            await self._add_to_group(
+                call,
+                group,
+                confirmed=True,
+                user=user_id,
+                enable_nonick=enable_nonick,
+                force=force,
+                prefix=prefix,
+            )
+            return
+
+        if data.startswith("sec:nn:"):
+            parts = data.split(":")
+            if len(parts) >= 3 and parts[2] == "skip":
+                with contextlib.suppress(Exception):
+                    await call.answer()
+                with contextlib.suppress(Exception):
+                    await call.edit(
+                        rich_message="<p>"
+                        + utils.escape_html(self.strings["action_cancelled"])
+                        + "</p>"
+                    )
+                return
+            if len(parts) >= 4 and parts[2] == "on":
+                try:
+                    user_id = int(parts[3])
+                except ValueError:
+                    return
+                user = None
+                with contextlib.suppress(Exception):
+                    user = await self._client.get_entity(user_id, exp=0)
+                if user is None:
+                    user = type("_UserStub", (), {"id": user_id})()
+                with contextlib.suppress(Exception):
+                    await call.answer()
+                await self._enable_nonick(call, user)
+            return
+
+    async def _enable_nonick(self, call: InlineCall, user: User):
+        user_id = getattr(user, "id", user)
+        self._db.set(
+            main.__name__,
+            "nonickusers",
+            list(
+                set(
+                    self._db.get(main.__name__, "nonickusers", []) + [user_id]
+                )
+            ),
+        )
+        try:
+            name = utils.escape_html(get_display_name(user))
+        except Exception:
+            name = utils.escape_html(str(user_id))
+        with contextlib.suppress(Exception):
+            await call.edit(
+                rich_message="<p>"
+                + self.strings["user_nn"].format(user_id, name)
+                + "</p>"
+            )
+        with contextlib.suppress(Exception):
+            await call.unload()
 
     @loader.command()
     async def owneradd(self, message: Message):
