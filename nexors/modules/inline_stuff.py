@@ -1027,11 +1027,39 @@ class _BotCaptureClient:
 
     async def send_message(self, entity, text=None, **kwargs):
         self.capture_plain(text)
-        return None
+        chat_id = (
+            entity
+            if isinstance(entity, int)
+            else (
+                getattr(entity, "chat_id", None)
+                or getattr(entity, "id", None)
+                or entity
+            )
+        )
+        return _BotCommandMessage(
+            self,
+            text="" if text is None else str(text),
+            chat_id=chat_id,
+            sender_id=getattr(self, "tg_id", None),
+        )
 
     async def send_file(self, entity, file=None, caption=None, **kwargs):
         self.capture_plain(caption)
-        return None
+        chat_id = (
+            entity
+            if isinstance(entity, int)
+            else (
+                getattr(entity, "chat_id", None)
+                or getattr(entity, "id", None)
+                or entity
+            )
+        )
+        return _BotCommandMessage(
+            self,
+            text="" if caption is None else str(caption),
+            chat_id=chat_id,
+            sender_id=getattr(self, "tg_id", None),
+        )
 
     async def delete_messages(self, *args, **kwargs):
         return True

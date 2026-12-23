@@ -156,11 +156,14 @@ class Form(InlineUnit):
             return False
 
         if not isinstance(message, (Message, int)):
-            logger.error(
-                "Invalid type for `message`. Expected `Message` or `int`, got `%s`",
-                type(message),
-            )
-            return False
+            if getattr(message, "chat_id", None) is not None:
+                message = utils.get_chat_id(message)
+            else:
+                logger.error(
+                    "Invalid type for `message`. Expected `Message` or `int`, got `%s`",
+                    type(message),
+                )
+                return False
 
         if reply_to is not None and not isinstance(reply_to, (Message, int)):
             logger.error(
