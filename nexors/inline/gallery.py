@@ -120,22 +120,21 @@ class Gallery(InlineUnit):
         if isinstance(caption, list):
             caption = ListGalleryHelper(lst=caption)
 
-        if not is_premium_client(self._client):
-            custom_buttons = prepare_markup_for_client(self._client, custom_buttons)
-            if isinstance(caption, ListGalleryHelper):
-                caption.lst = [
-                    prepare_html_for_client(self._client, item)
-                    for item in caption.lst
-                ]
-            elif isinstance(caption, str):
-                caption = prepare_html_for_client(self._client, caption)
-            elif callable(caption):
-                raw_caption = caption
+        custom_buttons = prepare_markup_for_client(self._client, custom_buttons)
+        if isinstance(caption, ListGalleryHelper):
+            caption.lst = [
+                prepare_html_for_client(self._client, item)
+                for item in caption.lst
+            ]
+        elif isinstance(caption, str):
+            caption = prepare_html_for_client(self._client, caption)
+        elif callable(caption):
+            raw_caption = caption
 
-                def caption(*args, **kwargs):
-                    return prepare_html_for_client(
-                        self._client, raw_caption(*args, **kwargs)
-                    )
+            def caption(*args, **kwargs):
+                return prepare_html_for_client(
+                    self._client, raw_caption(*args, **kwargs)
+                )
 
         if not isinstance(manual_security, bool):
             logger.error(
@@ -708,9 +707,6 @@ class Gallery(InlineUnit):
             )
             + [[{"text": "🔻 Close", "callback": callback, "args": ("close",)}]]
         )
-        if is_premium_client(self._client):
-            return markup
-
         from ..utils.design import strip_emojis_html
 
         replacements = {"⏪": "«", "⏩": "»", "⏱": "▶", "🛑": "■"}

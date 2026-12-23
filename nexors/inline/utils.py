@@ -304,7 +304,9 @@ class Utils(InlineUnit):
         return reply_markup
 
     def sanitise_text(self: "InlineManager", text: str) -> str:
-        return re.sub(r"</?emoji.*?>", "", text)
+        from ..utils.design import strip_emojis_html
+
+        return strip_emojis_html(re.sub(r"</?emoji.*?>", "", text or ""))
 
     async def _edit_unit(
         self: "InlineManager",

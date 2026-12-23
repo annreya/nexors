@@ -27,7 +27,7 @@ from ..inline.types import BotInlineCall, InlineCall
 from ..utils.design import (
     decode_button_data,
     prepare_html_for_client,
-    rich_button_box,
+    rich_button_row,
 )
 
 logger = logging.getLogger(__name__)
@@ -455,7 +455,7 @@ class TestMod(loader.Module):
 
     def _ping_html(self, ping_ms: float) -> str:
         return "\n".join(
-            rich_button_box([button], align="center")
+            rich_button_row([button], align="center")
             for button in (
                 (f"{self.PING_PAD}Пинг: {ping_ms:g} мс{self.PING_PAD}", "pg:ping"),
                 (

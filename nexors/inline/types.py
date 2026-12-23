@@ -174,6 +174,16 @@ class BotInlineMessage:
             else {}
         )
         self._message = message
+        self.message_thread_id = getattr(message, "message_thread_id", None)
+        if self.message_thread_id is None and message is not None:
+            reply_to = getattr(message, "reply_to", None)
+            if getattr(reply_to, "forum_topic", False):
+                self.message_thread_id = (
+                    getattr(reply_to, "reply_to_top_id", None)
+                    or getattr(reply_to, "reply_to_msg_id", None)
+                )
+            elif reply_to is not None and hasattr(reply_to, "top_msg_id"):
+                self.message_thread_id = getattr(reply_to, "top_msg_id", None)
         self.text = getattr(message, "raw_text", "") if message is not None else ""
         self.raw_text = self.text
         self.message = self.text
@@ -186,7 +196,8 @@ class BotInlineMessage:
             self.chat_id,
             text,
             reply_markup=kwargs.get("reply_markup"),
-            message_thread_id=kwargs.get("message_thread_id"),
+            message_thread_id=kwargs.get("message_thread_id")
+            or getattr(self, "message_thread_id", None),
             rich_message=kwargs.get("rich_message"),
         )
 
@@ -198,7 +209,8 @@ class BotInlineMessage:
             photo,
             caption=caption,
             reply_markup=reply_markup,
-            message_thread_id=kwargs.get("message_thread_id"),
+            message_thread_id=kwargs.get("message_thread_id")
+            or getattr(self, "message_thread_id", None),
         )
 
     async def edit(self, *args, **kwargs) -> "BotMessage":

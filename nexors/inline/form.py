@@ -118,11 +118,10 @@ class Form(InlineUnit):
         if always_allow is None:
             always_allow = []
 
-        if not is_premium_client(self._client):
-            text = prepare_html_for_client(self._client, text)
-            if isinstance(rich_message, str):
-                rich_message = prepare_html_for_client(self._client, rich_message)
-            reply_markup = prepare_markup_for_client(self._client, reply_markup)
+        text = prepare_html_for_client(self._client, text)
+        if isinstance(rich_message, str):
+            rich_message = prepare_html_for_client(self._client, rich_message)
+        reply_markup = prepare_markup_for_client(self._client, reply_markup)
 
         if not isinstance(text, str):
             logger.error(

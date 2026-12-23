@@ -122,11 +122,10 @@ class List(InlineUnit):
             logger.error("Too much pages for `strings` (%s)", len(strings))
             return False
 
-        if not is_premium_client(self._client):
-            strings = [
-                prepare_html_for_client(self._client, item) for item in strings
-            ]
-            custom_buttons = prepare_markup_for_client(self._client, custom_buttons)
+        strings = [
+            prepare_html_for_client(self._client, item) for item in strings
+        ]
+        custom_buttons = prepare_markup_for_client(self._client, custom_buttons)
 
         if always_allow and not isinstance(always_allow, list):
             logger.error(

@@ -576,10 +576,13 @@ class NexorsSecurityMod(loader.Module):
                 reply = await message.get_reply_message()
 
             if reply is not None:
-                try:
-                    user = await self._client.get_entity(reply.sender_id, exp=0)
-                except ValueError:
-                    user = await reply.get_sender()
+                sender_id = getattr(reply, "sender_id", None)
+                if sender_id is not None:
+                    with contextlib.suppress(Exception):
+                        user = await self._client.get_entity(sender_id, exp=0)
+                if user is None:
+                    with contextlib.suppress(Exception):
+                        user = await reply.get_sender()
 
         if user is None:
             await utils.answer(message, self.strings["no_user"])

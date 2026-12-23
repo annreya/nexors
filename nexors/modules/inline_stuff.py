@@ -296,7 +296,11 @@ class InlineStuff(loader.Module):
         return "\n".join(parts)
 
     async def _execute_bot_command(
-        self, text: str, sender_id: int, chat_id: int
+        self,
+        text: str,
+        sender_id: int,
+        chat_id: int,
+        topic_id: int | None = None,
     ) -> str | None:
         raw = (text or "").strip()
         if not raw:
@@ -337,6 +341,7 @@ class InlineStuff(loader.Module):
             text=f"{prefix}{txt}{rest}",
             chat_id=chat_id,
             sender_id=sender_id,
+            topic_id=topic_id,
         )
         module = getattr(handler, "__self__", None)
         originals = {}
@@ -609,7 +614,11 @@ class InlineStuff(loader.Module):
             else self._prefix_panel(uid, notice=error)
         )
         with contextlib.suppress(Exception):
-            await self.inline.bot.send_rich_message(message.chat_id, html=html)
+            await self.inline.bot.send_rich_message(
+                message.chat_id,
+                html=html,
+                message_thread_id=getattr(message, "message_thread_id", None),
+            )
 
     async def _apply_owner_add(
         self, message: BotInlineMessage, uid: int, text: str
@@ -627,6 +636,7 @@ class InlineStuff(loader.Module):
                     "Не удалось найти пользователя. Отправьте ID или @юзернейм ещё раз либо /start для отмены."
                     if self._bot_lang(uid) != "en"
                     else "User not found. Send ID or @username again or /start to cancel.",
+                    message_thread_id=getattr(message, "message_thread_id", None),
                 )
             return
 
@@ -637,7 +647,11 @@ class InlineStuff(loader.Module):
         self._pending.pop(uid, None)
         html = await self._owners_html(uid)
         with contextlib.suppress(Exception):
-            await self.inline.bot.send_rich_message(message.chat_id, html=html)
+            await self.inline.bot.send_rich_message(
+                message.chat_id,
+                html=html,
+                message_thread_id=getattr(message, "message_thread_id", None),
+            )
 
     async def _owner_remove(self, call: BotInlineCall, uid: int, target):
         security = self._client.dispatcher.security
@@ -891,19 +905,23 @@ class InlineStuff(loader.Module):
                     await self.inline.bot.send_message(
                         message.chat_id,
                         "Доступ к настройкам юзербота есть только у владельца и его овнеров.",
+                        message_thread_id=getattr(message, "message_thread_id", None),
                     )
             return
 
         is_private_chat = not str(message.chat_id).startswith("-")
         if not is_private_chat:
             if self._bot_modules():
+                thread_id = getattr(message, "message_thread_id", None)
                 html = await self._execute_bot_command(
-                    text, uid, message.chat_id
+                    text, uid, message.chat_id, topic_id=thread_id
                 )
                 if html:
                     with contextlib.suppress(Exception):
                         await self.inline.bot.send_rich_message(
-                            message.chat_id, html=html
+                            message.chat_id,
+                            html=html,
+                            message_thread_id=thread_id,
                         )
                     with contextlib.suppress(Exception):
                         await message.delete()
@@ -1066,12 +1084,13 @@ class _BotCaptureClient:
 
 
 class _BotCommandMessage:
-    def __init__(self, capture, *, text, chat_id, sender_id):
+    def __init__(self, capture, *, text, chat_id, sender_id, topic_id=None):
         self.client = capture
         self._capture = capture
         self.peer_id = chat_id
         self.chat_id = chat_id
         self.sender_id = sender_id
+        self.topic_id = topic_id
         self.id = 0
         self.message = text
         self.raw_text = text
@@ -1081,13 +1100,13 @@ class _BotCommandMessage:
         self.fwd_from = None
         self.media = None
         self.reply_to = None
-        self.reply_to_msg_id = None
+        self.reply_to_msg_id = topic_id
         self.entities = []
         self.is_private = not str(chat_id).startswith("-")
         self.is_group = str(chat_id).startswith("-")
         self.is_channel = False
         self.mentioned = True
-        self.message_thread_id = None
+        self.message_thread_id = topic_id
 
     async def edit(self, *args, **kwargs):
         rich = kwargs.get("rich_message")

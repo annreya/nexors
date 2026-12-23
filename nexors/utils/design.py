@@ -60,16 +60,22 @@ def _strip_plain_emojis(text: str) -> str:
 
 def strip_emojis_html(text: str) -> str:
     """Removes standard and custom emojis while keeping the HTML intact."""
-    if not text or "<" not in text:
-        return _strip_plain_emojis(text or "")
+    if not text:
+        return ""
 
-    text = _CUSTOM_EMOJI.sub(lambda match: match.group(1), text)
-    parts = _TAG_SPLIT.split(text)
-    for index in range(0, len(parts), 2):
-        parts[index] = _strip_plain_emojis(parts[index])
-    result = "".join(parts)
+    text = _CUSTOM_EMOJI.sub("", text)
+    if "<" not in text:
+        result = _strip_plain_emojis(text)
+    else:
+        parts = _TAG_SPLIT.split(text)
+        for index in range(0, len(parts), 2):
+            parts[index] = _strip_plain_emojis(parts[index])
+        result = "".join(parts)
+
     result = re.sub(r"[ \t]{2,}", " ", result)
-    return result.replace(" \n", "\n").replace("\n ", "\n")
+    result = re.sub(r"(?m)^[ \t]+", "", result)
+    result = re.sub(r"[ \t]+$", "", result)
+    return result.strip()
 
 
 def sanitize_markup(markup):
@@ -96,13 +102,11 @@ def sanitize_markup(markup):
 def prepare_html_for_client(client, text):
     if not isinstance(text, str) or not text:
         return text
-    if is_premium_client(client):
-        return text
     return strip_emojis_html(text)
 
 
 def prepare_markup_for_client(client, markup):
-    if markup is None or is_premium_client(client):
+    if markup is None:
         return markup
     return sanitize_markup(markup)
 

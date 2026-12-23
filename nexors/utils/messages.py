@@ -74,6 +74,15 @@ def get_topic(message: Message) -> int | None:
     return None
 
 
+def _reply_target(message: Message, explicit=None) -> int | None:
+    if explicit is not None:
+        return explicit
+    topic = get_topic(message)
+    if topic:
+        return topic
+    return getattr(message, "reply_to_msg_id", None)
+
+
 def mime_type(message: Message) -> str:
     """
     Get mime type of document in message
@@ -426,23 +435,22 @@ async def answer(
             raise TypeError("response must be a string when rich=True")
         rich_message = response
 
-    if not is_premium_client(getattr(message, "client", None)):
-        if isinstance(response, str):
-            had_text = bool(re.sub(r"<[^>]+>", "", response).strip())
-            response = strip_emojis_html(response)
-            if had_text and not re.sub(r"<[^>]+>", "", response).strip():
-                response = "…"
-        if isinstance(rich_message, str):
-            rich_had_text = bool(re.sub(r"<[^>]+>", "", rich_message).strip())
-            rich_message = strip_emojis_html(rich_message)
-            if rich_had_text and not re.sub(
-                r"<[^>]+>", "", rich_message
-            ).strip():
-                rich_message = "…"
-        if reply_markup is not None:
-            reply_markup = sanitize_markup(reply_markup)
-        if isinstance(kwargs.get("caption"), str):
-            kwargs["caption"] = strip_emojis_html(kwargs["caption"])
+    if isinstance(response, str):
+        had_text = bool(re.sub(r"<[^>]+>", "", response).strip())
+        response = strip_emojis_html(response)
+        if had_text and not re.sub(r"<[^>]+>", "", response).strip():
+            response = "…"
+    if isinstance(rich_message, str):
+        rich_had_text = bool(re.sub(r"<[^>]+>", "", rich_message).strip())
+        rich_message = strip_emojis_html(rich_message)
+        if rich_had_text and not re.sub(
+            r"<[^>]+>", "", rich_message
+        ).strip():
+            rich_message = "…"
+    if reply_markup is not None:
+        reply_markup = sanitize_markup(reply_markup)
+    if isinstance(kwargs.get("caption"), str):
+        kwargs["caption"] = strip_emojis_html(kwargs["caption"])
 
     if rich_message is not None:
         rich_filter = getattr(message, "_nexors_grep_rich", None)
@@ -475,9 +483,7 @@ async def answer(
                 rich_message=rich_message,
                 reply_markup=inline._normalize_markup(reply_markup)
                 if reply_markup else [],
-                reply_to=kwargs.get("reply_to")
-                or getattr(message, "reply_to_msg_id", None)
-                or get_topic(message),
+                reply_to=_reply_target(message, kwargs.get("reply_to")),
                 silent=kwargs.get("silent", True),
                 ttl=kwargs.get("ttl", 600),
                 **form_kwargs,
@@ -499,9 +505,7 @@ async def answer(
             result = await _send_rich_message(
                 message,
                 rich_message,
-                reply_to=kwargs.pop("reply_to", None)
-                or getattr(message, "reply_to_msg_id", None)
-                or get_topic(message),
+                reply_to=_reply_target(message, kwargs.pop("reply_to", None)),
                 reply_markup=reply_markup,
                 silent=kwargs.pop("silent", None),
             )
@@ -549,9 +553,7 @@ async def answer(
                     message=message if message.out else get_chat_id(message),
                     rich_message=rich_message,
                     reply_markup=[],
-                    reply_to=kwargs.get("reply_to")
-                    or getattr(message, "reply_to_msg_id", None)
-                    or get_topic(message),
+                    reply_to=_reply_target(message, kwargs.get("reply_to")),
                     silent=kwargs.get("silent", True),
                     ttl=kwargs.get("ttl", 600),
                     **form_kwargs,
@@ -573,16 +575,12 @@ async def answer(
                     return await message.respond(
                         text,
                         parse_mode=lambda t: (t, entities),
-                        reply_to=kwargs.get("reply_to", None)
-                        or getattr(message, "reply_to_msg_id", None)
-                        or get_topic(message),
+                        reply_to=_reply_target(message, kwargs.get("reply_to", None)),
                     )
             result = await message.respond(
                 text,
                 parse_mode=lambda t: (t, entities),
-                reply_to=kwargs.get("reply_to", None)
-                or getattr(message, "reply_to_msg_id", None)
-                or get_topic(message),
+                reply_to=_reply_target(message, kwargs.get("reply_to", None)),
             )
             if isinstance(message, Message):
                 with contextlib.suppress(Exception):
@@ -623,7 +621,7 @@ async def answer(
         case _ if not edit:
             kwargs.setdefault(
                 "reply_to",
-                getattr(message, "reply_to_msg_id", None),
+                get_topic(message) or getattr(message, "reply_to_msg_id", None),
             )
         case _ if "reply_to" in kwargs:
             kwargs.pop("reply_to")
@@ -667,7 +665,7 @@ async def answer(
                     caption=message.client.loader.lookup("translations").strings(
                         "too_long"
                     ),
-                    reply_to=kwargs.get("reply_to") or get_topic(message),
+                    reply_to=_reply_target(message, kwargs.get("reply_to")),
                 )
 
                 if message.out:
@@ -695,7 +693,7 @@ async def answer(
             invert_media = kwargs.pop("invert_media", False)
 
             if file is not None and invert_media:
-                reply_to = kwargs.pop("reply_to", None)
+                reply_to = _reply_target(message, kwargs.pop("reply_to", None))
 
                 sent = await message.respond(
                     text,
@@ -712,10 +710,7 @@ async def answer(
                     **{k: v for k, v in kwargs.items() if k != "reply_to"},
                 )
             elif file is not None:
-                reply_to = kwargs.pop(
-                    "reply_to",
-                    getattr(message, "reply_to_msg_id", get_topic(message)),
-                )
+                reply_to = _reply_target(message, kwargs.pop("reply_to", None))
                 result = await message.client.send_file(
                     message.peer_id,
                     file,
@@ -765,7 +760,7 @@ async def answer(
         else:
             kwargs.setdefault(
                 "reply_to",
-                getattr(message, "reply_to_msg_id", get_topic(message)),
+                _reply_target(message),
             )
             result = await message.client.send_file(message.peer_id, response, **kwargs)
             if message.out:

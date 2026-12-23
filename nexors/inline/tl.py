@@ -39,18 +39,14 @@ class TelethonBot:
         )
 
     def _clean_text(self, text):
-        if (
-            isinstance(text, str)
-            and text
-            and not self._owner_premium()
-        ):
+        if isinstance(text, str) and text:
             from ..utils.design import strip_emojis_html
 
             return strip_emojis_html(text)
         return text
 
     def _clean_markup(self, markup):
-        if markup is None or self._owner_premium():
+        if markup is None:
             return markup
         if isinstance(markup, (list, tuple, dict)):
             from ..utils.design import sanitize_markup
