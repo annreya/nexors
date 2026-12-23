@@ -1009,6 +1009,8 @@ class CommandDispatcher:
         event: events.NewMessage | events.MessageDeleted,
     ):
         """Handle all incoming messages"""
+        if not getattr(self._modules, "_ready_sent", True):
+            return
         message = utils.censor(getattr(event, "message", event))
 
         blacklist_chats = self._db.get(main.__name__, "blacklist_chats", [])

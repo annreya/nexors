@@ -118,7 +118,7 @@ class RemoteStorage:
             with contextlib.suppress(Exception):
                 await self.fetch(url)
 
-            await asyncio.sleep(5)
+            await asyncio.sleep(0.2)
 
     @staticmethod
     def _parse_url(url: str) -> tuple[str, str, str]:

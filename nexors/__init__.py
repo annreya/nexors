@@ -20,3 +20,28 @@ __credits__ = ["LonamiWebs", "penn5"]
 __license__ = "AGPLv3"
 __maintainer__ = "developer"
 __status__ = "Production"
+
+import importlib
+import importlib.abc
+import importlib.util
+import sys
+
+
+class _HikkatlAliasFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    """Allows third-party modules importing hikkatl to use bundled herokutl."""
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "hikkatl" or fullname.startswith("hikkatl."):
+            return importlib.util.spec_from_loader(fullname, self)
+        return None
+
+    def create_module(self, spec):
+        real_name = "herokutl" + spec.name[len("hikkatl"):]
+        return importlib.import_module(real_name)
+
+    def exec_module(self, module):
+        return None
+
+
+if not any(isinstance(finder, _HikkatlAliasFinder) for finder in sys.meta_path):
+    sys.meta_path.insert(0, _HikkatlAliasFinder())
